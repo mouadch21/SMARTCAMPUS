@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { AuthProvider } from "../auth/AuthContext";
 import {
@@ -131,5 +131,46 @@ describe("annulation d'une réservation avec confirmation (US-4)", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Erreur serveur.");
     expect(screen.getByRole("heading", { name: "Amphi A" })).toBeInTheDocument();
+  });
+});
+
+describe("Prochaines réservations du tableau de bord", () => {
+  beforeEach(() => vi.setSystemTime(new Date("2026-12-01T11:00:00")));
+  afterEach(() => vi.useRealTimers());
+
+  it("affiche les créneaux futurs par date puis par heure et ouvre les détails", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listMyReservations).mockResolvedValue([
+      reservations[1],
+      reservations[0],
+      { ...reservations[0], id: 3, roomName: "Studio", timeSlot: "16:00-18:00" },
+      { ...reservations[0], id: 4, roomName: "Atelier", timeSlot: "12:00-14:00" },
+      { ...reservations[0], id: 5, roomName: "Archive", date: "2026-11-30" },
+    ]);
+    mount("/");
+    const agenda = await screen.findByRole("list");
+    const rows = within(agenda).getAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent("Atelier");
+    expect(rows[0]).toHaveTextContent("1 décembre 2026");
+    expect(rows[0]).toHaveTextContent("12:00-14:00");
+    expect(rows[1]).toHaveTextContent("Studio");
+    expect(rows[2]).toHaveTextContent("Salle Informatique B1");
+    await user.click(within(rows[0]).getByText("Voir les détails"));
+    expect(within(rows[0]).getByText("Réservation n° 4")).toBeVisible();
+    expect(within(rows[0]).getByText(/150 places/)).toBeVisible();
+  });
+
+  it("indique quand aucune réservation ne reste à venir", async () => {
+    vi.mocked(listMyReservations).mockResolvedValue([]);
+    mount("/");
+    expect(await screen.findByText(/aucune réservation à venir/i)).toBeVisible();
+  });
+
+  it("distingue une erreur de chargement d’un planning vide", async () => {
+    vi.mocked(listMyReservations).mockRejectedValue(new Error());
+    mount("/");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Impossible de charger");
+    expect(screen.queryByText(/aucune réservation à venir/i)).toBeNull();
   });
 });
