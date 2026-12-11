@@ -114,3 +114,30 @@ h2{margin:0 0 6px}
 .reservation-details dd{margin:0}
 .reservation-date{text-transform:capitalize}
 .empty .room-link{margin-top:16px}
+
+.upcoming{margin:24px 0;background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px}
+.upcoming-heading,.agenda li{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.upcoming-heading h2{margin:0;font-size:1.2rem}
+.upcoming-heading a,.agenda summary{font-size:.9rem;font-weight:600;color:var(--primary-d);cursor:pointer}
+.upcoming .muted{margin:16px 0 0}
+.agenda{list-style:none;margin:0;padding:0}
+.agenda li{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
+.agenda li>div{flex:1 1 210px;overflow-wrap:anywhere}
+.agenda time,.agenda details div{display:block;color:var(--muted);font-size:.9rem;margin-top:5px}
+.agenda details{flex:0 1 230px}
+@media(max-width:680px){.agenda details{flex-basis:100%}}
+
+@media(max-width:860px){
+  .topbar{flex-wrap:wrap;gap:10px}
+  .topbar-left{display:contents}
+  .topbar-right{margin-left:auto}
+  .nav{order:1;width:100%;justify-content:space-between;align-items:center}
+  .nav a{text-align:center;padding:8px 5px}
+}
+@media(max-width:480px){
+  .topbar .logo{font-size:.95rem;gap:5px}
+  .topbar .avatar{display:none}
+  .topbar .btn{padding:8px;font-size:.8rem}
+  .content{padding:24px 16px}
+  .content h1{overflow-wrap:anywhere}
+}

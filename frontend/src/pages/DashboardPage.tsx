@@ -1,3 +1,4 @@
+import { UpcomingReservations } from "../components/UpcomingReservations";
 import { useEffect, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { AppShell } from "../components/AppShell";
@@ -17,6 +18,7 @@ export function DashboardPage() {
       <main className="content">
         <h1>Bonjour, {displayName(email)}</h1>
         <p className="muted">Vous êtes connecté à SmartCampus.</p>
+        <UpcomingReservations now={now} />
         <section className="grid">
           <article className="stat">
             <span className="stat-label">Compte</span>
