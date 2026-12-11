@@ -7,3 +7,11 @@ target/
 .env
 .env.*
 !.env.example
+**/.terraform/
+*.tfstate
+*.tfstate.*
+tfplan*
+*.tfplan
+*.tfvars
+*.tfvars.json
+crash.log
