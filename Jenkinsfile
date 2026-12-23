@@ -3,73 +3,127 @@ pipeline {
 
     tools {
         maven 'Maven'
+        nodejs 'NodeJS'
+    }
+
+    options {
+        skipDefaultCheckout(true)
+        disableConcurrentBuilds()
+        timestamps()
     }
 
     stages {
+
         stage('Checkout') {
             steps {
                 checkout scm
+
+                script {
+                    env.IMAGE_TAG = sh(
+                        script: 'git rev-parse --short=12 HEAD',
+                        returnStdout: true
+                    ).trim()
+                }
+
+                echo "Version du commit : ${env.IMAGE_TAG}"
             }
         }
 
-        stage('Build') {
+        stage('Verification des outils') {
+            steps {
+                sh 'java -version'
+                sh 'mvn -version'
+                sh 'node --version'
+                sh 'npm --version'
+                sh 'docker version'
+            }
+        }
+
+        stage('Backend - Build') {
             steps {
                 sh 'mvn -B clean compile'
             }
         }
 
-        stage('Test') {
+        stage('Backend - Tests') {
             steps {
                 sh 'mvn -B test'
             }
+
+            post {
+                always {
+                    junit 'target/surefire-reports/*.xml'
+                }
+            }
         }
 
-        stage('Package') {
+        stage('Backend - Package') {
             steps {
                 sh 'mvn -B package -DskipTests'
-                sh 'ls -lh target/*.jar'
-                archiveArtifacts artifacts: 'target/*.jar', fingerprint: true
+
+                archiveArtifacts(
+                    artifacts: 'target/*.jar',
+                    fingerprint: true
+                )
             }
         }
 
-        stage('Infrastructure') {
+        stage('Frontend - Installation') {
             steps {
-                dir('infra/ansible/terraform') {
-                    sh 'terraform init -input=false'
-                    sh 'terraform validate'
-                    sh 'terraform apply -auto-approve -input=false'
-                    sh 'mkdir -p ../inventaire && terraform output -raw inventaire > ../inventaire/hosts.ini'
+                dir('frontend') {
+                    sh 'npm ci'
                 }
             }
         }
 
-        stage('Configuration') {
+        stage('Frontend - Tests') {
             steps {
-                dir('infra/ansible') {
-                    withCredentials([
-                        sshUserPrivateKey(
-                            credentialsId: 'smartcampus-ssh',
-                            keyFileVariable: 'ANSIBLE_PRIVATE_KEY_FILE',
-                            usernameVariable: 'ANSIBLE_REMOTE_USER'
-                        ),
-                        file(
-                            credentialsId: 'vault-pass',
-                            variable: 'ANSIBLE_VAULT_PASSWORD_FILE'
-                        )
-                    ]) {
-                        sh 'ansible-playbook site.yml --syntax-check'
-                        sh 'ansible-lint site.yml'
-                        sh 'ansible-playbook site.yml'
-                    }
+                dir('frontend') {
+                    sh 'npm run test'
                 }
+            }
+        }
+
+        stage('Frontend - Build') {
+            steps {
+                dir('frontend') {
+                    sh 'npm run build'
+
+                    archiveArtifacts(
+                        artifacts: 'dist/**',
+                        fingerprint: true
+                    )
+                }
+            }
+        }
+
+        stage('Docker - Backend') {
+            steps {
+                sh 'docker build -t smartcampus-api:$IMAGE_TAG .'
+            }
+        }
+
+        stage('Docker - Frontend') {
+            steps {
+                sh 'docker build -t smartcampus-frontend:$IMAGE_TAG ./frontend'
+            }
+        }
+
+        stage('Verification des images') {
+            steps {
+                sh 'docker image inspect smartcampus-api:$IMAGE_TAG --format "{{.Id}}"'
+                sh 'docker image inspect smartcampus-frontend:$IMAGE_TAG --format "{{.Id}}"'
             }
         }
     }
 
     post {
+        success {
+            echo "Pipeline reussi - Version ${env.IMAGE_TAG}"
+        }
+
         failure {
-            echo 'Échec : lire le journal du stage en erreur'
+            echo 'Echec du pipeline applicatif'
         }
     }
-
 }
