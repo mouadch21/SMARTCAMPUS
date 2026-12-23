@@ -1,0 +1,10 @@
+# Exclure tous les fichiers
+**
+
+# Conserver le Dockerfile
+!Dockerfile
+
+# Conserver uniquement le JAR Maven
+!target/
+target/*
+!target/*.jar
