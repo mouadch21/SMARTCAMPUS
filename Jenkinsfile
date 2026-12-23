@@ -115,6 +115,51 @@ pipeline {
                 sh 'docker image inspect smartcampus-frontend:$IMAGE_TAG --format "{{.Id}}"'
             }
         }
+
+        stage('Docker Push') {
+           steps {
+             withCredentials([
+               usernamePassword(
+                credentialsId: 'dockerhub-credentials',
+                usernameVariable: 'DOCKER_USER',
+                passwordVariable: 'DOCKER_TOKEN'
+               )
+            ]) {
+                sh '''
+                set +x
+                set -eu
+
+                DOCKER_CONFIG=$(mktemp -d)
+                export DOCKER_CONFIG
+                trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+
+                echo "Connexion a Docker Hub"
+
+                printf '%s' "$DOCKER_TOKEN" | docker login \
+                    -u "$DOCKER_USER" --password-stdin
+
+                echo "Tag des images Docker"
+
+                docker tag smartcampus-api:$IMAGE_TAG \
+                    moutchow/smartcampus:api-$IMAGE_TAG
+
+                docker tag smartcampus-frontend:$IMAGE_TAG \
+                    moutchow/smartcampus:frontend-$IMAGE_TAG
+
+                echo "Publication du Backend"
+
+                docker push moutchow/smartcampus:api-$IMAGE_TAG
+
+                echo "Publication du Frontend"
+
+                docker push moutchow/smartcampus:frontend-$IMAGE_TAG
+
+                echo "Publication terminee"
+            '''
+        }
+     }
+}
+
     }
 
     post {
