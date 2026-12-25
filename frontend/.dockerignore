@@ -1,5 +1,29 @@
+# Dépendances
 node_modules
+
+# Build
 dist
 *.tsbuildinfo
+
+# Docker
 Dockerfile
 .dockerignore
+
+# Variables d'environnement
+.env
+.env.*
+
+# Git
+.git
+.gitignore
+
+# Logs
+*.log
+
+# IDE
+.vscode
+.idea
+
+# Clés privées
+*.pem
+*.key

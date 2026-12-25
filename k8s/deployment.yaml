@@ -4,30 +4,46 @@ metadata:
   name: smartcampus
 spec:
   replicas: 3
+
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+
   selector:
     matchLabels:
       app: smartcampus
+
   template:
     metadata:
       labels:
         app: smartcampus
+
     spec:
+      imagePullSecrets:
+        - name: dockerhub-secret
+
       containers:
         - name: smartcampus
-          image: smartcampus:2.1
+          image: moutchow/smartcampus:api-6543e0aaa2fd
           imagePullPolicy: IfNotPresent
+
           envFrom:
             - configMapRef:
                 name: smartcampus-config
             - secretRef:
                 name: smartcampus-secret
+
           ports:
             - containerPort: 8080
+
           readinessProbe:
             tcpSocket:
               port: 8080
             initialDelaySeconds: 30
             periodSeconds: 10
+
           livenessProbe:
             tcpSocket:
               port: 8080

@@ -35,4 +35,17 @@ RUN python3 -m venv /opt/ansible \
 
 ENV PATH="/opt/ansible/bin:${PATH}"
 
+# Installer kubectl
+ARG KUBECTL_VERSION=v1.37.0
+
+RUN curl -fsSL --retry 3 \
+    "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl" \
+    -o /tmp/kubectl \
+    && curl -fsSL --retry 3 \
+    "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl.sha256" \
+    -o /tmp/kubectl.sha256 \
+    && echo "$(cat /tmp/kubectl.sha256)  /tmp/kubectl" | sha256sum --check \
+    && install -m 0755 /tmp/kubectl /usr/local/bin/kubectl \
+    && rm /tmp/kubectl /tmp/kubectl.sha256
+
 USER jenkins
