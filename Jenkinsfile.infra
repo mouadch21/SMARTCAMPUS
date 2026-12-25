@@ -17,7 +17,9 @@ pipeline {
         stage('Infrastructure') {
             steps {
                 dir('infra/ansible/terraform') {
-                    sh 'terraform init -input=false'
+                    retry(3) {
+                        sh 'terraform init -input=false -no-color'
+                    }
                     sh 'terraform validate'
                     sh 'terraform plan -input=false -out=tfplan'
                     sh 'terraform apply -input=false tfplan'
