@@ -116,50 +116,97 @@ pipeline {
             }
         }
 
-        stage('Docker Push') {
-           steps {
-             withCredentials([
-               usernamePassword(
-                credentialsId: 'dockerhub-credentials',
-                usernameVariable: 'DOCKER_USER',
-                passwordVariable: 'DOCKER_TOKEN'
-               )
-            ]) {
-                sh '''
-                set +x
-                set -eu
+                stage('Docker Push') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+                        set -eu
 
-                DOCKER_CONFIG=$(mktemp -d)
-                export DOCKER_CONFIG
-                trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+                        DOCKER_CONFIG=$(mktemp -d)
+                        export DOCKER_CONFIG
+                        trap 'rm -rf "$DOCKER_CONFIG"' EXIT
 
-                echo "Connexion a Docker Hub"
+                        echo "Connexion a Docker Hub"
 
-                printf '%s' "$DOCKER_TOKEN" | docker login \
-                    -u "$DOCKER_USER" --password-stdin
+                        printf '%s' "$DOCKER_TOKEN" | docker login -u "$DOCKER_USER" --password-stdin
 
-                echo "Tag des images Docker"
+                        echo "Tag des images Docker"
 
-                docker tag smartcampus-api:$IMAGE_TAG \
-                    moutchow/smartcampus:api-$IMAGE_TAG
+                        docker tag smartcampus-api:$IMAGE_TAG moutchow/smartcampus:api-$IMAGE_TAG
 
-                docker tag smartcampus-frontend:$IMAGE_TAG \
-                    moutchow/smartcampus:frontend-$IMAGE_TAG
+                        docker tag smartcampus-frontend:$IMAGE_TAG moutchow/smartcampus:frontend-$IMAGE_TAG
 
-                echo "Publication du Backend"
+                        echo "Publication du Backend"
 
-                docker push moutchow/smartcampus:api-$IMAGE_TAG
+                        docker push moutchow/smartcampus:api-$IMAGE_TAG
 
-                echo "Publication du Frontend"
+                        echo "Publication du Frontend"
 
-                docker push moutchow/smartcampus:frontend-$IMAGE_TAG
+                        docker push moutchow/smartcampus:frontend-$IMAGE_TAG
 
-                echo "Publication terminee"
-            '''
+                        echo "Publication terminee"
+                    '''
+                }
+            }
         }
-     }
-}
 
+        stage('Deploy Kubernetes') {
+            steps {
+                withCredentials([
+                    file(
+                        credentialsId: 'smartcampus-kubeconfig',
+                        variable: 'KUBECONFIG'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+                        set -eu
+
+                        echo "Verification de Kubernetes"
+
+                        kubectl config current-context
+                        kubectl auth whoami
+
+                        echo "Verification des deux deploiements"
+
+                        kubectl -n default set image deployment/smartcampus smartcampus=moutchow/smartcampus:api-${IMAGE_TAG} --dry-run=server
+
+                        kubectl -n default set image deployment/smartcampus-frontend smartcampus-frontend=moutchow/smartcampus:frontend-${IMAGE_TAG} --dry-run=server
+
+                        echo "Deploiement du Backend"
+
+                        kubectl -n default set image deployment/smartcampus smartcampus=moutchow/smartcampus:api-${IMAGE_TAG}
+
+                        kubectl -n default rollout status deployment/smartcampus --timeout=300s
+
+                        echo "Backend deploye avec succes"
+
+                        echo "Deploiement du Frontend"
+
+                        kubectl -n default set image deployment/smartcampus-frontend smartcampus-frontend=moutchow/smartcampus:frontend-${IMAGE_TAG}
+
+                        kubectl -n default rollout status deployment/smartcampus-frontend --timeout=300s
+
+                        echo "Frontend deploye avec succes"
+
+                        echo "Verification finale"
+
+                        kubectl -n default get deployment smartcampus -o wide
+
+                        kubectl -n default get deployment smartcampus-frontend -o wide
+
+                        echo "Version deployee : ${IMAGE_TAG}"
+                    '''
+                }
+            }
+        }
     }
 
     post {
