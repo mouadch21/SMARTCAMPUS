@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: smartcampus-frontend
+  namespace: default
+
+spec:
+  replicas: 2
+
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+
+  selector:
+    matchLabels:
+      app: smartcampus-frontend
+
+  template:
+    metadata:
+      labels:
+        app: smartcampus-frontend
+
+    spec:
+      automountServiceAccountToken: false
+
+      imagePullSecrets:
+        - name: dockerhub-secret
+
+      containers:
+        - name: smartcampus-frontend
+          image: moutchow/smartcampus:frontend-6543e0aaa2fd
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - containerPort: 80
+
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10
+
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 15
+            periodSeconds: 20
