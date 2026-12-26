@@ -12,6 +12,7 @@ export function LoginPage() {
   const nav = useNavigate();
   const loc = useLocation();
   const registered = (loc.state as { registered?: boolean; from?: string } | null)?.registered;
+  const reset = (loc.state as { reset?: boolean } | null)?.reset;
   const from = (loc.state as { from?: string } | null)?.from ?? "/";
 
   const [email, setEmail] = useState("");
@@ -40,6 +41,7 @@ export function LoginPage() {
   return (
     <AuthLayout title="Connexion" subtitle="Heureux de vous revoir. Entrez vos identifiants.">
       {registered && <div className="alert ok" role="status">Compte créé. Vous pouvez vous connecter.</div>}
+      {reset && <div className="alert ok" role="status">Mot de passe réinitialisé. Vous pouvez vous connecter.</div>}
       {formError && <div className="alert err" role="alert">{formError}</div>}
       <form onSubmit={onSubmit} noValidate>
         <Field
@@ -60,6 +62,9 @@ export function LoginPage() {
           onChange={(e) => setPassword(e.target.value)}
           error={errors.password}
         />
+        <p className="forgot-link">
+          <Link to="/forgot-password">Mot de passe oublié ?</Link>
+        </p>
         <button className="btn primary" type="submit" disabled={busy}>
           {busy ? "Connexion…" : "Se connecter"}
           <Icon name="arrowRight" size={17} />

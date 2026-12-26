@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,11 +37,53 @@ public class AuthService {
     }
 
     public boolean isValidRegistration(String email, String password) {
-        return email != null
-                && EMAIL_PATTERN.matcher(email.trim()).matches()
-                && password != null
+        return isValidEmail(email) && isValidPassword(password);
+    }
+
+    public static boolean isValidEmail(String email) {
+        return email != null && EMAIL_PATTERN.matcher(email.trim()).matches();
+    }
+
+    public static boolean isValidPassword(String password) {
+        return password != null
                 && password.length() >= MIN_PASSWORD_LENGTH
                 && password.getBytes(StandardCharsets.UTF_8).length <= 72;
+    }
+
+    /** Role de l'utilisateur (USER par defaut), utilise pour signer le jeton JWT. */
+    public String roleOf(String email) {
+        if (email == null || email.isBlank()) {
+            return "USER";
+        }
+        return userRepository.findByEmail(normalizeEmail(email))
+                .map(User::getRole)
+                .filter(role -> role != null && !role.isBlank())
+                .map(role -> role.trim().toUpperCase(Locale.ROOT))
+                .orElse("USER");
+    }
+
+    /** Change le mot de passe de l'utilisateur connecte apres verification de l'actuel. */
+    @Transactional
+    public void changePassword(String email, String currentPassword, String newPassword) {
+        User user = userRepository.findByEmailForUpdate(normalizeEmail(email))
+                .orElseThrow(() -> new AuthException(HttpStatus.NOT_FOUND, "Compte introuvable."));
+        if (!user.isActive()) {
+            throw new AuthException(HttpStatus.FORBIDDEN, "Ce compte est désactivé.");
+        }
+        if (currentPassword == null || !passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+            throw new AuthException(HttpStatus.BAD_REQUEST, "Mot de passe actuel incorrect.");
+        }
+        if (!isValidPassword(newPassword)) {
+            throw new AuthException(HttpStatus.BAD_REQUEST,
+                    "Le nouveau mot de passe doit contenir au moins 8 caractères.");
+        }
+        if (passwordEncoder.matches(newPassword, user.getPasswordHash())) {
+            throw new AuthException(HttpStatus.BAD_REQUEST,
+                    "Le nouveau mot de passe doit être différent de l'actuel.");
+        }
+        String encoded = passwordEncoder.encode(newPassword);
+        user.setPasswordHash(encoded);
+        userRepository.updatePassword(user.getId(), encoded);
     }
 
     @Transactional

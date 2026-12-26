@@ -14,3 +14,11 @@ export function PublicOnlyRoute({ children }: { children: ReactNode }) {
   if (token) return <Navigate to="/" replace />;
   return <>{children}</>;
 }
+
+export function AdminRoute({ children }: { children: ReactNode }) {
+  const { token, isAdmin } = useAuth();
+  const loc = useLocation();
+  if (!token) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
+  if (!isAdmin) return <Navigate to="/" replace />;
+  return <>{children}</>;
+}

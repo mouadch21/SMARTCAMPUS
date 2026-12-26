@@ -12,6 +12,10 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class UserRepository {
 
+    private static final String BASE_SELECT =
+            "SELECT id, email, password_hash, active, failed_login_attempts, locked, locked_until, role "
+                    + "FROM users ";
+
     private static final RowMapper<User> USER_ROW_MAPPER = (resultSet, rowNumber) -> {
         User user = new User(
                 resultSet.getLong("id"),
@@ -25,6 +29,8 @@ public class UserRepository {
         if (lockedUntil != null) {
             user.setLockedUntil(lockedUntil.toLocalDateTime());
         }
+        String role = resultSet.getString("role");
+        user.setRole(role == null || role.isBlank() ? "USER" : role);
         return user;
     };
 
@@ -36,19 +42,45 @@ public class UserRepository {
 
     public Optional<User> findByEmailForUpdate(String email) {
         List<User> users = jdbcTemplate.query(
-                "SELECT id, email, password_hash, active, failed_login_attempts, locked, locked_until "
-                        + "FROM users WHERE email = ? FOR UPDATE",
+                BASE_SELECT + "WHERE email = ? FOR UPDATE",
                 USER_ROW_MAPPER,
                 email
         );
         return users.stream().findFirst();
     }
 
+    public Optional<User> findByEmail(String email) {
+        List<User> users = jdbcTemplate.query(
+                BASE_SELECT + "WHERE email = ?",
+                USER_ROW_MAPPER,
+                email
+        );
+        return users.stream().findFirst();
+    }
+
+    public Optional<User> findById(Long id) {
+        List<User> users = jdbcTemplate.query(
+                BASE_SELECT + "WHERE id = ?",
+                USER_ROW_MAPPER,
+                id
+        );
+        return users.stream().findFirst();
+    }
+
+    public List<User> findAll() {
+        return jdbcTemplate.query(BASE_SELECT + "ORDER BY email", USER_ROW_MAPPER);
+    }
+
     public void create(String email, String passwordHash) {
+        createWithRole(email, passwordHash, "USER");
+    }
+
+    public void createWithRole(String email, String passwordHash, String role) {
         jdbcTemplate.update(
-                "INSERT INTO users (email, password_hash, active) VALUES (?, ?, TRUE)",
+                "INSERT INTO users (email, password_hash, active, role) VALUES (?, ?, TRUE, ?)",
                 email,
-                passwordHash
+                passwordHash,
+                role == null || role.isBlank() ? "USER" : role
         );
     }
 
@@ -66,5 +98,37 @@ public class UserRepository {
                     statement.setLong(4, user.getId());
                 }
         );
+    }
+
+    public void updatePassword(Long id, String passwordHash) {
+        jdbcTemplate.update(
+                "UPDATE users SET password_hash = ? WHERE id = ?",
+                passwordHash,
+                id
+        );
+    }
+
+    public void updatePasswordAndUnlock(Long id, String passwordHash) {
+        jdbcTemplate.update(
+                "UPDATE users SET password_hash = ?, failed_login_attempts = 0, locked = FALSE, "
+                        + "locked_until = NULL WHERE id = ?",
+                passwordHash,
+                id
+        );
+    }
+
+    public void updateActive(Long id, boolean active) {
+        jdbcTemplate.update("UPDATE users SET active = ? WHERE id = ?", active, id);
+    }
+
+    public void unlock(Long id) {
+        jdbcTemplate.update(
+                "UPDATE users SET failed_login_attempts = 0, locked = FALSE, locked_until = NULL WHERE id = ?",
+                id
+        );
+    }
+
+    public void updateRole(Long id, String role) {
+        jdbcTemplate.update("UPDATE users SET role = ? WHERE id = ?", role, id);
     }
 }

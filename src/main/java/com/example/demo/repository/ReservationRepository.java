@@ -51,6 +51,22 @@ public class ReservationRepository {
         );
     }
 
+    public List<ReservationWithOwner> findAllWithOwner() {
+        return jdbcTemplate.query(
+                BASE_SELECT + "ORDER BY r.date DESC, r.time_slot, rm.name",
+                WITH_OWNER_MAPPER
+        );
+    }
+
+    public int countByRoomId(Long roomId) {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM reservations WHERE room_id = ?",
+                Integer.class,
+                roomId
+        );
+        return count == null ? 0 : count;
+    }
+
     public List<ReservationResponse> findByDate(String date) {
         return jdbcTemplate.query(
                 BASE_SELECT + "WHERE CAST(r.date AS VARCHAR) = ? ORDER BY r.time_slot, rm.name",

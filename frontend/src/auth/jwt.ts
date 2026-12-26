@@ -2,6 +2,7 @@ export interface JwtPayload {
   sub?: string;
   exp?: number;
   iat?: number;
+  role?: string;
 }
 
 export function decodeJwt(token: string): JwtPayload | null {

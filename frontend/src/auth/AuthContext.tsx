@@ -7,6 +7,8 @@ const KEY = "smartcampus.token";
 interface AuthState {
   token: string | null;
   email: string | null;
+  role: string | null;
+  isAdmin: boolean;
   expiresAt: number | null;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
@@ -48,7 +50,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AuthState>(() => {
     const p = token ? decodeJwt(token) : null;
-    return { token, email: p?.sub ?? null, expiresAt: p?.exp ? p.exp * 1000 : null, login, logout };
+    const role = typeof p?.role === "string" ? p.role.toUpperCase() : null;
+    return {
+      token,
+      email: p?.sub ?? null,
+      role,
+      isAdmin: role === "ADMIN",
+      expiresAt: p?.exp ? p.exp * 1000 : null,
+      login,
+      logout,
+    };
   }, [token, login, logout]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

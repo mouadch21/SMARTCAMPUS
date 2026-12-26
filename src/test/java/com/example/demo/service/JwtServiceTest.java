@@ -31,5 +31,16 @@ class JwtServiceTest {
                         .getPayload()
                         .getSubject()
         );
+        assertEquals("USER", jwtService.extractRole(token));
+    }
+
+    @Test
+    void shouldIncludeRoleClaimInToken() {
+        JwtService jwtService = new JwtService(SECRET, 3600000);
+
+        String token = jwtService.generateToken("admin@example.com", "admin");
+
+        assertEquals("admin@example.com", jwtService.extractSubject(token));
+        assertEquals("ADMIN", jwtService.extractRole(token));
     }
 }

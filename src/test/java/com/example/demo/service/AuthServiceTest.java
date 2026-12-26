@@ -188,4 +188,56 @@ class AuthServiceTest {
         assertFalse(authService.isValidRegistration("user@example.com", "short"));
         assertTrue(authService.isValidRegistration("user@example.com", "password123"));
     }
+
+    @Test
+    void shouldChangePasswordWhenCurrentPasswordMatches() {
+        authService.changePassword("etudiant@smartcampus.ma", "password123", "nouveauPass123");
+
+        org.mockito.ArgumentCaptor<String> passwordHash =
+                org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(userRepository).updatePassword(
+                org.mockito.Mockito.eq(1L),
+                passwordHash.capture()
+        );
+        assertTrue(passwordEncoder.matches("nouveauPass123", passwordHash.getValue()));
+    }
+
+    @Test
+    void shouldRejectPasswordChangeWithWrongCurrentPassword() {
+        AuthException exception = org.junit.jupiter.api.Assertions.assertThrows(
+                AuthException.class,
+                () -> authService.changePassword("etudiant@smartcampus.ma", "mauvais", "nouveauPass123")
+        );
+        assertEquals("Mot de passe actuel incorrect.", exception.getMessage());
+        org.mockito.Mockito.verify(userRepository, org.mockito.Mockito.never())
+                .updatePassword(org.mockito.Mockito.anyLong(), org.mockito.Mockito.anyString());
+    }
+
+    @Test
+    void shouldRejectPasswordChangeWithTooShortNewPassword() {
+        AuthException exception = org.junit.jupiter.api.Assertions.assertThrows(
+                AuthException.class,
+                () -> authService.changePassword("etudiant@smartcampus.ma", "password123", "court")
+        );
+        assertTrue(exception.getMessage().contains("8 caractères"));
+    }
+
+    @Test
+    void shouldRejectPasswordChangeWhenNewPasswordIsTheSame() {
+        AuthException exception = org.junit.jupiter.api.Assertions.assertThrows(
+                AuthException.class,
+                () -> authService.changePassword("etudiant@smartcampus.ma", "password123", "password123")
+        );
+        assertTrue(exception.getMessage().contains("différent"));
+    }
+
+    @Test
+    void shouldReturnUserRoleOrDefaultToUser() {
+        user.setRole("ADMIN");
+        when(userRepository.findByEmail("etudiant@smartcampus.ma")).thenReturn(Optional.of(user));
+        when(userRepository.findByEmail("inconnu@smartcampus.ma")).thenReturn(Optional.empty());
+
+        assertEquals("ADMIN", authService.roleOf("etudiant@smartcampus.ma"));
+        assertEquals("USER", authService.roleOf("inconnu@smartcampus.ma"));
+    }
 }

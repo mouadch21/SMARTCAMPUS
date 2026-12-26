@@ -34,16 +34,23 @@ const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
   },
 ];
 
+const ADMIN_SECTION: { title: string; items: NavItem[] } = {
+  title: "Administration",
+  items: [{ to: "/admin", label: "Espace admin", icon: "shield" }],
+};
+
 const PAGE_TITLES: Record<string, string> = {
   "/": "Accueil",
   "/assistant": "Assistant",
   "/salles": "Salles",
   "/reservations": "Mes réservations",
   "/profil": "Profil",
+  "/admin": "Administration",
 };
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { email, logout } = useAuth();
+  const { email, isAdmin, logout } = useAuth();
+  const navSections = isAdmin ? [...NAV_SECTIONS, ADMIN_SECTION] : NAV_SECTIONS;
   const [confirming, setConfirming] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
@@ -69,7 +76,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         <nav className="nav" aria-label="Navigation principale">
-          {NAV_SECTIONS.map((section) => (
+          {navSections.map((section) => (
             <div className="nav-group" key={section.title}>
               <span className="nav-section">{section.title}</span>
               {section.items.map((item) => (

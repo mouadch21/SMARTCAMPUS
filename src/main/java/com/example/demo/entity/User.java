@@ -10,6 +10,7 @@ public class User {
     private int failedLoginAttempts;
     private boolean locked;
     private LocalDateTime lockedUntil;
+    private String role = "USER";
 
     public User() {}
 
@@ -74,5 +75,17 @@ public class User {
 
     public void setLockedUntil(LocalDateTime lockedUntil) {
         this.lockedUntil = lockedUntil;
+    }
+
+    public String getRole() {
+        return role;
+    }
+
+    public void setRole(String role) {
+        this.role = role;
+    }
+
+    public boolean isAdmin() {
+        return "ADMIN".equalsIgnoreCase(role);
     }
 }

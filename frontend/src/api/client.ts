@@ -77,6 +77,55 @@ export async function register(email: string, password: string): Promise<void> {
   });
 }
 
+export async function changePassword(
+  token: string,
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> {
+  await request("/api/auth/password", {
+    method: "PUT",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+}
+
+export interface ForgotPasswordResult {
+  message: string;
+  resetToken?: string;
+}
+
+export async function forgotPassword(email: string): Promise<ForgotPasswordResult> {
+  const text = await request("/api/auth/forgot-password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+  const data = parseJson(text);
+  if (typeof data !== "object" || data === null) {
+    throw new ApiError(200, "Réponse invalide du serveur.");
+  }
+  const result = data as Record<string, unknown>;
+  if (typeof result.message !== "string"
+    || (result.resetToken !== undefined && typeof result.resetToken !== "string")) {
+    throw new ApiError(200, "Réponse invalide du serveur.");
+  }
+  return {
+    message: result.message,
+    resetToken: typeof result.resetToken === "string" ? result.resetToken : undefined,
+  };
+}
+
+export async function resetPassword(token: string, newPassword: string): Promise<void> {
+  await request("/api/auth/reset-password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, newPassword }),
+  });
+}
+
 export async function listRooms(token: string): Promise<Room[]> {
   return getJsonArray("/api/rooms", token, isRoom);
 }
@@ -160,17 +209,143 @@ export async function updateReservation(
   return parseReservation(text);
 }
 
-function parseReservation(text: string): Reservation {
-  let data: unknown;
+function parseJson(text: string): unknown {
   try {
-    data = JSON.parse(text);
+    return JSON.parse(text);
   } catch {
     throw new ApiError(200, "Réponse invalide du serveur.");
   }
+}
+
+function parseReservation(text: string): Reservation {
+  const data = parseJson(text);
   if (!isReservation(data)) {
     throw new ApiError(200, "Réponse invalide du serveur.");
   }
   return data;
+}
+
+function parseRoom(text: string): Room {
+  const data = parseJson(text);
+  if (!isRoom(data)) {
+    throw new ApiError(200, "Réponse invalide du serveur.");
+  }
+  return data;
+}
+
+function parseAdminUser(text: string): AdminUser {
+  const data = parseJson(text);
+  if (!isAdminUser(data)) {
+    throw new ApiError(200, "Réponse invalide du serveur.");
+  }
+  return data;
+}
+
+export interface AdminUser {
+  id: number;
+  email: string;
+  role: string;
+  active: boolean;
+  locked: boolean;
+  lockedUntil: string | null;
+  failedLoginAttempts: number;
+}
+
+export interface AdminReservation {
+  id: number;
+  ownerEmail: string;
+  roomId: number;
+  roomName: string;
+  date: string;
+  timeSlot: string;
+}
+
+export interface RoomInput {
+  name: string;
+  capacity: number;
+  equipment: string[];
+}
+
+export async function listAdminUsers(token: string): Promise<AdminUser[]> {
+  return getJsonArray("/api/admin/users", token, isAdminUser);
+}
+
+export async function unlockUser(token: string, id: number): Promise<AdminUser> {
+  const text = await request(`/api/admin/users/${id}/unlock`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return parseAdminUser(text);
+}
+
+export async function setUserActive(
+  token: string,
+  id: number,
+  active: boolean,
+): Promise<AdminUser> {
+  const text = await request(`/api/admin/users/${id}/${active ? "activate" : "deactivate"}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return parseAdminUser(text);
+}
+
+export async function listAdminReservations(token: string): Promise<AdminReservation[]> {
+  return getJsonArray("/api/admin/reservations", token, isAdminReservation);
+}
+
+export async function createRoom(token: string, input: RoomInput): Promise<Room> {
+  const text = await request("/api/admin/rooms", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(input),
+  });
+  return parseRoom(text);
+}
+
+export async function updateRoom(token: string, id: number, input: RoomInput): Promise<Room> {
+  const text = await request(`/api/admin/rooms/${id}`, {
+    method: "PUT",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(input),
+  });
+  return parseRoom(text);
+}
+
+export async function deleteRoom(token: string, id: number): Promise<void> {
+  await request(`/api/admin/rooms/${id}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+function isAdminUser(value: unknown): value is AdminUser {
+  if (typeof value !== "object" || value === null) return false;
+  const u = value as Record<string, unknown>;
+  return typeof u.id === "number"
+    && typeof u.email === "string"
+    && typeof u.role === "string"
+    && typeof u.active === "boolean"
+    && typeof u.locked === "boolean"
+    && (u.lockedUntil === null || typeof u.lockedUntil === "string")
+    && typeof u.failedLoginAttempts === "number";
+}
+
+function isAdminReservation(value: unknown): value is AdminReservation {
+  if (typeof value !== "object" || value === null) return false;
+  const r = value as Record<string, unknown>;
+  return typeof r.id === "number"
+    && typeof r.ownerEmail === "string"
+    && typeof r.roomId === "number"
+    && typeof r.roomName === "string"
+    && typeof r.date === "string"
+    && typeof r.timeSlot === "string";
 }
 
 function isRoom(value: unknown): value is Room {

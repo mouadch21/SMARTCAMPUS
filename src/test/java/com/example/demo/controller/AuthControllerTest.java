@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.demo.service.AuthService;
 import com.example.demo.service.JwtService;
+import com.example.demo.service.PasswordResetService;
 import com.example.demo.config.SecurityConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,11 +32,15 @@ class AuthControllerTest {
     @MockBean
     private JwtService jwtService;
 
+    @MockBean
+    private PasswordResetService passwordResetService;
+
     @Test
     void shouldReturnOkForValidLogin() throws Exception {
         when(authService.login("user@example.com", "password123"))
                 .thenReturn(AuthService.LoginResult.SUCCESS);
-        when(jwtService.generateToken("user@example.com")).thenReturn("test-jwt-token");
+        when(authService.roleOf("user@example.com")).thenReturn("USER");
+        when(jwtService.generateToken("user@example.com", "USER")).thenReturn("test-jwt-token");
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
