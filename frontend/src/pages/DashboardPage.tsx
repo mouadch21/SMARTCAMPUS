@@ -1,32 +1,25 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
-import { decodeJwt } from "../auth/jwt";
-import { displayName, formatRemaining } from "../auth/session";
+import { displayName } from "../auth/session";
 import { AppShell } from "../components/AppShell";
 import { Icon } from "../components/Icon";
 import { UpcomingReservations } from "../components/UpcomingReservations";
 
+const sessionDate = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long" });
+const sessionTime = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
+
 export function DashboardPage() {
-  const { email, expiresAt, token } = useAuth();
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
+  const { email, expiresAt } = useAuth();
+  const now = Date.now();
 
   const name = displayName(email);
   const today = new Date(now);
   const dayNumber = String(today.getDate()).padStart(2, "0");
   const monthName = today.toLocaleDateString("fr-FR", { month: "long" });
   const weekdayName = today.toLocaleDateString("fr-FR", { weekday: "long" });
-
-  const payload = token ? decodeJwt(token) : null;
-  const totalSeconds = payload?.iat && payload?.exp ? payload.exp - payload.iat : null;
-  const remainingPct =
-    expiresAt && totalSeconds
-      ? Math.max(0, Math.min(100, (((expiresAt - now) / 1000) / totalSeconds) * 100))
-      : null;
+  const sessionEnd = expiresAt
+    ? `${sessionDate.format(expiresAt)} à ${sessionTime.format(expiresAt)}`
+    : null;
 
   return (
     <AppShell>
@@ -76,7 +69,7 @@ export function DashboardPage() {
               <span className="stat-label">Compte</span>
             </div>
             <strong className="stat-value small">{email}</strong>
-            <span className="stat-hint">Adresse associée à cette session</span>
+            <span className="stat-hint">Adresse associée à ce compte</span>
           </article>
           <article className="stat stat-session">
             <div className="stat-top">
@@ -85,13 +78,10 @@ export function DashboardPage() {
               </span>
               <span className="stat-label">Session</span>
             </div>
-            <strong className="stat-value">{expiresAt ? formatRemaining(expiresAt - now) : "-"}</strong>
-            {remainingPct !== null && (
-              <span className="meter" aria-hidden="true">
-                <span style={{ width: `${remainingPct}%` }} />
-              </span>
-            )}
-            <span className="stat-hint">avant déconnexion automatique</span>
+            <strong className="stat-value">Active</strong>
+            <span className="stat-hint">
+              {sessionEnd ? `Valable jusqu’au ${sessionEnd}` : "Session en cours"}
+            </span>
           </article>
           <article className="stat stat-security">
             <div className="stat-top">
@@ -100,8 +90,8 @@ export function DashboardPage() {
               </span>
               <span className="stat-label">Sécurité</span>
             </div>
-            <strong className="stat-value">JWT actif</strong>
-            <span className="stat-hint">jeton stocké pour cet onglet seulement</span>
+            <strong className="stat-value">Protégée</strong>
+            <span className="stat-hint">Authentification vérifiée à chaque requête</span>
           </article>
         </section>
 
@@ -156,7 +146,7 @@ export function DashboardPage() {
               </span>
               <div>
                 <h2 id="tip-title">Session protégée</h2>
-                <p>Votre session se ferme automatiquement à l’expiration du jeton JWT.</p>
+                <p>Votre session se ferme automatiquement à la fin de la période de connexion.</p>
               </div>
             </section>
           </aside>
