@@ -25,8 +25,8 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
                 <Icon name="shield" size={18} />
               </span>
               <div>
-                <strong>Authentification sécurisée par jeton JWT</strong>
-                <span>Chaque session est signée et vérifiée.</span>
+                <strong>Connexion sécurisée</strong>
+                <span>Vos identifiants sont protégés à chaque connexion.</span>
               </div>
             </li>
             <li>
@@ -43,8 +43,8 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
                 <Icon name="clock" size={18} />
               </span>
               <div>
-                <strong>Session fermée à l'expiration du jeton</strong>
-                <span>Votre accès reste sous contrôle.</span>
+                <strong>Session à durée limitée</strong>
+                <span>Votre accès se ferme automatiquement en fin de session.</span>
               </div>
             </li>
           </ul>

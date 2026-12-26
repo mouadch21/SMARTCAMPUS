@@ -72,7 +72,7 @@ export function ProfilePage() {
                 </button>
               </dd>
               <dt>Authentification</dt>
-              <dd>Jeton JWT (Bearer)</dd>
+              <dd>Connexion sécurisée</dd>
             </dl>
           </section>
 
@@ -97,7 +97,7 @@ export function ProfilePage() {
               </div>
             )}
             <p className="muted small">
-              Le jeton reste dans cet onglet uniquement et disparaît à la fermeture.
+              Votre session est conservée uniquement dans cet onglet et prend fin à sa fermeture.
             </p>
             <button className="btn ghost" onClick={logout}>
               <Icon name="logout" size={16} />
@@ -112,8 +112,8 @@ export function ProfilePage() {
               <Icon name="key" size={18} />
             </span>
             <div>
-              <strong>Jeton JWT signé</strong>
-              <span>Authentification Bearer vérifiée à chaque appel.</span>
+              <strong>Authentification vérifiée</strong>
+              <span>Chaque requête est contrôlée avant d’accéder à vos données.</span>
             </div>
           </div>
           <div className="security-item">
@@ -121,8 +121,8 @@ export function ProfilePage() {
               <Icon name="lock" size={18} />
             </span>
             <div>
-              <strong>Stockage limité à l’onglet</strong>
-              <span>Le jeton est conservé dans sessionStorage.</span>
+              <strong>Session limitée à cet onglet</strong>
+              <span>Vos accès ne sont pas partagés avec d’autres onglets.</span>
             </div>
           </div>
           <div className="security-item">
@@ -131,7 +131,7 @@ export function ProfilePage() {
             </span>
             <div>
               <strong>Expiration automatique</strong>
-              <span>La session se ferme à l’expiration du jeton.</span>
+              <span>La session se ferme automatiquement au bout de sa durée de validité.</span>
             </div>
           </div>
         </section>
