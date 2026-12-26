@@ -14,6 +14,25 @@ pipeline {
             }
         }
 
+        stage('Verifier Minikube') {
+            steps {
+                withCredentials([
+                    file(
+                        credentialsId: 'smartcampus-kubeconfig',
+                        variable: 'KUBECONFIG'
+                    )
+                ]) {
+                    sh '''
+                        set -eu
+                        kubectl config current-context
+                        kubectl -n default get service smartcampus-frontend
+                        kubectl -n default rollout status deployment/smartcampus-frontend --timeout=300s
+                        docker network inspect minikube >/dev/null
+                    '''
+                }
+            }
+        }
+
         stage('Infrastructure') {
             steps {
                 dir('infra/ansible/terraform') {
@@ -42,13 +61,21 @@ pipeline {
                             usernameVariable: 'ANSIBLE_REMOTE_USER'
                         ),
                         file(
-                            credentialsId: 'vault-pass',
-                            variable: 'ANSIBLE_VAULT_PASSWORD_FILE'
+                            credentialsId: 'smartcampus-kubeconfig',
+                            variable: 'KUBECONFIG'
                         )
                     ]) {
-                        sh 'ansible-playbook site.yml --syntax-check'
-                        sh 'ansible-lint site.yml'
-                        sh 'ansible-playbook site.yml'
+                        sh '''
+                            set -eu
+                            frontend_node_port="$(kubectl -n default get service smartcampus-frontend -o jsonpath='{.spec.ports[0].nodePort}')"
+                            case "$frontend_node_port" in
+                                ''|*[!0-9]*) echo "NodePort frontend invalide" >&2; exit 1 ;;
+                            esac
+
+                            ansible-playbook site.yml --syntax-check
+                            ansible-lint site.yml
+                            ansible-playbook site.yml -e "smartcampus_frontend_node_port=${frontend_node_port}"
+                        '''
                     }
                 }
             }

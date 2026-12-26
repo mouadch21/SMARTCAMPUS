@@ -1,5 +1,5 @@
 ---
-- name: Configurer les serveurs web SmartCampus
+- name: Configurer les reverse proxies SmartCampus
   hosts: web
   become: true
 

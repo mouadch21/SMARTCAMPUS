@@ -207,6 +207,12 @@ pipeline {
                 }
             }
         }
+
+        stage('Configurer les proxies SmartCampus') {
+            steps {
+                build job: 'smartcampus-pipeline', wait: true
+            }
+        }
     }
 
     post {
