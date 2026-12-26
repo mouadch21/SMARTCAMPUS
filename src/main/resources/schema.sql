@@ -27,17 +27,28 @@ CREATE TABLE IF NOT EXISTS reservations (
     time_slot   VARCHAR(20) NOT NULL
 );
 
-INSERT INTO rooms (name, capacity)
-SELECT 'Amphi A', 150
-WHERE NOT EXISTS (SELECT 1 FROM rooms WHERE name = 'Amphi A');
+CREATE UNIQUE INDEX IF NOT EXISTS uq_reservations_room_date_slot
+    ON reservations (room_id, date, time_slot);
 
+-- Salles du campus ENSA Khouribga (insérées une seule fois, sans écraser l'existant).
 INSERT INTO rooms (name, capacity)
-SELECT 'Salle Informatique B1', 30
-WHERE NOT EXISTS (SELECT 1 FROM rooms WHERE name = 'Salle Informatique B1');
-
-INSERT INTO rooms (name, capacity)
-SELECT 'Labo Réseau C2', 25
-WHERE NOT EXISTS (SELECT 1 FROM rooms WHERE name = 'Labo Réseau C2');
+SELECT seed.name, seed.capacity
+FROM (
+    SELECT 'Amphi A' AS name, 150 AS capacity
+    UNION ALL SELECT 'Amphi B', 120
+    UNION ALL SELECT 'Salle de Conférence', 80
+    UNION ALL SELECT 'Salle Informatique B1', 30
+    UNION ALL SELECT 'Salle Informatique B2', 30
+    UNION ALL SELECT 'Labo Réseau C2', 25
+    UNION ALL SELECT 'Labo Physique C3', 24
+    UNION ALL SELECT 'Salle de Cours C1', 40
+    UNION ALL SELECT 'Salle de Cours C2', 40
+    UNION ALL SELECT 'Salle de Cours C3', 35
+    UNION ALL SELECT 'Salle de Projet D1', 20
+    UNION ALL SELECT 'Salle de Réunion D2', 16
+    UNION ALL SELECT 'Salle de Soutenance D3', 18
+) seed
+WHERE NOT EXISTS (SELECT 1 FROM rooms existing WHERE existing.name = seed.name);
 
 INSERT INTO room_equipment (room_id, equipment)
 SELECT r.id, e.equipment
@@ -45,11 +56,39 @@ FROM rooms r
 JOIN (
     SELECT 'Amphi A' AS room_name, 'Projecteur' AS equipment
     UNION ALL SELECT 'Amphi A', 'Wi-Fi'
+    UNION ALL SELECT 'Amphi B', 'Projecteur'
+    UNION ALL SELECT 'Amphi B', 'Wi-Fi'
+    UNION ALL SELECT 'Amphi B', 'Micro'
+    UNION ALL SELECT 'Salle de Conférence', 'Projecteur'
+    UNION ALL SELECT 'Salle de Conférence', 'Wi-Fi'
+    UNION ALL SELECT 'Salle de Conférence', 'Micro'
+    UNION ALL SELECT 'Salle de Conférence', 'Visioconférence'
     UNION ALL SELECT 'Salle Informatique B1', 'Ordinateurs'
     UNION ALL SELECT 'Salle Informatique B1', 'Projecteur'
     UNION ALL SELECT 'Salle Informatique B1', 'Wi-Fi'
+    UNION ALL SELECT 'Salle Informatique B2', 'Ordinateurs'
+    UNION ALL SELECT 'Salle Informatique B2', 'Projecteur'
+    UNION ALL SELECT 'Salle Informatique B2', 'Wi-Fi'
     UNION ALL SELECT 'Labo Réseau C2', 'Équipement réseau'
     UNION ALL SELECT 'Labo Réseau C2', 'Tableau blanc'
+    UNION ALL SELECT 'Labo Physique C3', 'Tableau blanc'
+    UNION ALL SELECT 'Labo Physique C3', 'Projecteur'
+    UNION ALL SELECT 'Salle de Cours C1', 'Tableau blanc'
+    UNION ALL SELECT 'Salle de Cours C1', 'Projecteur'
+    UNION ALL SELECT 'Salle de Cours C2', 'Tableau blanc'
+    UNION ALL SELECT 'Salle de Cours C2', 'Projecteur'
+    UNION ALL SELECT 'Salle de Cours C2', 'Wi-Fi'
+    UNION ALL SELECT 'Salle de Cours C3', 'Tableau blanc'
+    UNION ALL SELECT 'Salle de Cours C3', 'Projecteur'
+    UNION ALL SELECT 'Salle de Projet D1', 'Ordinateurs'
+    UNION ALL SELECT 'Salle de Projet D1', 'Tableau blanc'
+    UNION ALL SELECT 'Salle de Projet D1', 'Wi-Fi'
+    UNION ALL SELECT 'Salle de Réunion D2', 'Visioconférence'
+    UNION ALL SELECT 'Salle de Réunion D2', 'Écran'
+    UNION ALL SELECT 'Salle de Réunion D2', 'Wi-Fi'
+    UNION ALL SELECT 'Salle de Soutenance D3', 'Projecteur'
+    UNION ALL SELECT 'Salle de Soutenance D3', 'Tableau blanc'
+    UNION ALL SELECT 'Salle de Soutenance D3', 'Wi-Fi'
 ) e ON e.room_name = r.name
 WHERE NOT EXISTS (
     SELECT 1

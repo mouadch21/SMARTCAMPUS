@@ -179,6 +179,19 @@ const ICONS = {
       <path d="m10.5 12.5 9-9M16 7l3 3" />
     </>
   ),
+  mic: (
+    <>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0" />
+      <path d="M12 18v3M8.5 21h7" />
+    </>
+  ),
+  video: (
+    <>
+      <rect x="3" y="6.5" width="13" height="11" rx="2.5" />
+      <path d="m16 10.5 4.5-2.5v8L16 13.5" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

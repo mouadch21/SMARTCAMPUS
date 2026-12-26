@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { ApiError, listRooms, type Room } from "../api/client";
+import { Link } from "react-router-dom";
+import { ApiError, listRooms, type Reservation, type Room } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { AppShell } from "../components/AppShell";
 import { Icon, type IconName } from "../components/Icon";
+import { ReservationDialog } from "../components/ReservationDialog";
 
 function equipmentIcon(name: string): IconName {
   const n = name.toLowerCase();
@@ -11,7 +13,20 @@ function equipmentIcon(name: string): IconName {
   if (n.includes("ordi")) return "monitor";
   if (n.includes("réseau") || n.includes("reseau")) return "network";
   if (n.includes("tableau")) return "whiteboard";
+  if (n.includes("micro")) return "mic";
+  if (n.includes("visio")) return "video";
+  if (n.includes("écran") || n.includes("ecran")) return "monitor";
   return "check";
+}
+
+function formatLongDate(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const date = match
+    ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+    : new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 }
 
 export function RoomsPage() {
@@ -22,6 +37,8 @@ export function RoomsPage() {
   const [search, setSearch] = useState("");
   const [minimumCapacity, setMinimumCapacity] = useState("");
   const [selectedEquipment, setSelectedEquipment] = useState<string[]>([]);
+  const [bookingRoom, setBookingRoom] = useState<Room | null>(null);
+  const [confirmed, setConfirmed] = useState<Reservation | null>(null);
 
   useEffect(() => {
     if (!token) return;
@@ -79,6 +96,7 @@ export function RoomsPage() {
   }
 
   const hasFilters = search !== "" || minimumCapacity !== "" || selectedEquipment.length > 0;
+  const isFiltered = filteredRooms.length !== rooms.length;
 
   return (
     <AppShell>
@@ -87,18 +105,38 @@ export function RoomsPage() {
           <div>
             <span className="eyebrow">
               <Icon name="building" size={14} />
-              Catalogue
+              Catalogue · ENSA Khouribga
             </span>
             <h1>Salles disponibles</h1>
-            <p className="muted">Trouvez un espace adapté à votre activité.</p>
+            <p className="muted">
+              Toutes les salles de l’ENSA Khouribga : trouvez un espace adapté et réservez-le en quelques clics.
+            </p>
           </div>
           {!loading && !error && (
             <div className="head-stat">
               <strong>{filteredRooms.length}</strong>
-              <span>{filteredRooms.length > 1 ? "salles affichées" : "salle affichée"}</span>
+              <span>
+                {isFiltered
+                  ? `sur ${rooms.length} salles`
+                  : rooms.length > 1 ? "salles disponibles" : "salle disponible"}
+              </span>
             </div>
           )}
         </header>
+
+        {confirmed && (
+          <p className="alert ok reservation-success" role="status">
+            <Icon name="check" size={17} />
+            <span>
+              Réservation confirmée : <strong>{confirmed.roomName}</strong> le{" "}
+              {formatLongDate(confirmed.date)}, créneau {confirmed.timeSlot}.
+            </span>
+            <Link className="link-arrow" to="/reservations">
+              Voir mes réservations
+              <Icon name="arrowRight" size={15} />
+            </Link>
+          </p>
+        )}
 
         <section className="room-filters" aria-label="Filtres des salles">
           <div className="filters-row">
@@ -200,10 +238,33 @@ export function RoomsPage() {
                   ) : (
                     <p className="muted room-no-equipment">Aucun équipement renseigné.</p>
                   )}
+                  <div className="room-card-foot">
+                    <button
+                      type="button"
+                      className="btn primary room-reserve-btn"
+                      onClick={() => setBookingRoom(room)}
+                      aria-label={`Réserver ${room.name}`}
+                    >
+                      <Icon name="calendar" size={16} />
+                      Réserver
+                    </button>
+                  </div>
                 </div>
               </article>
             ))}
           </section>
+        )}
+
+        {bookingRoom && token && (
+          <ReservationDialog
+            room={bookingRoom}
+            token={token}
+            onClose={() => setBookingRoom(null)}
+            onCreated={(reservation) => {
+              setConfirmed(reservation);
+              setBookingRoom(null);
+            }}
+          />
         )}
       </main>
     </AppShell>

@@ -1,10 +1,13 @@
 package com.example.demo.repository;
 
 import com.example.demo.dto.ReservationResponse;
+import java.sql.PreparedStatement;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -76,5 +79,46 @@ public class ReservationRepository {
 
     public void deleteById(Long reservationId) {
         jdbcTemplate.update("DELETE FROM reservations WHERE id = ?", reservationId);
+    }
+
+    public boolean roomExists(Long roomId) {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM rooms WHERE id = ?",
+                Integer.class,
+                roomId
+        );
+        return count != null && count > 0;
+    }
+
+    public List<String> findTimeSlotsByRoomAndDate(Long roomId, String date) {
+        return jdbcTemplate.queryForList(
+                "SELECT time_slot FROM reservations WHERE room_id = ? AND date = CAST(? AS DATE)",
+                String.class,
+                roomId,
+                date
+        );
+    }
+
+    public ReservationResponse insert(String userEmail, Long roomId, String date, String timeSlot) {
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbcTemplate.update(connection -> {
+            PreparedStatement statement = connection.prepareStatement(
+                    "INSERT INTO reservations (user_email, room_id, date, time_slot) VALUES (?, ?, CAST(? AS DATE), ?)",
+                    new String[]{"id"}
+            );
+            statement.setString(1, userEmail);
+            statement.setLong(2, roomId);
+            statement.setString(3, date);
+            statement.setString(4, timeSlot);
+            return statement;
+        }, keyHolder);
+
+        Number key = keyHolder.getKey();
+        if (key == null) {
+            throw new IllegalStateException("Identifiant de réservation non généré.");
+        }
+        return findById(key.longValue())
+                .map(ReservationWithOwner::reservation)
+                .orElseThrow(() -> new IllegalStateException("Réservation créée introuvable."));
     }
 }

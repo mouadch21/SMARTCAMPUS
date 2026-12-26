@@ -189,7 +189,7 @@
 }
 
 .stats-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-bottom: 22px;
 }
 
@@ -229,6 +229,10 @@
   --accent: linear-gradient(180deg, #0ea5e9, #06b6d4);
 }
 
+.stat-rooms {
+  --accent: linear-gradient(180deg, #d946ef, #a855f7);
+}
+
 .stat-security {
   --accent: linear-gradient(180deg, #10b981, #059669);
 }
@@ -247,6 +251,11 @@
   place-items: center;
   color: var(--primary-d);
   background: #eef2ff;
+}
+
+.stat-rooms .stat-icon {
+  color: #a21caf;
+  background: #fdf4ff;
 }
 
 .stat-session .stat-icon {
@@ -723,7 +732,8 @@
   pointer-events: none;
 }
 
-.input-icon input {
+.input-icon input,
+.input-icon select {
   width: 100%;
   padding: 11px 13px 11px 40px;
   border: 1px solid #d5dce8;
@@ -735,13 +745,25 @@
   transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
 }
 
+.input-icon select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 38px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235d6b82' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 9 7 7 7-7'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 13px center;
+  background-size: 15px;
+  cursor: pointer;
+}
+
 .input-icon input::placeholder {
   color: var(--muted-2);
 }
 
-.input-icon input:focus {
+.input-icon input:focus,
+.input-icon select:focus {
   outline: none;
-  background: #fff;
+  background-color: #fff;
   border-color: var(--primary-2);
   box-shadow: var(--ring);
 }
@@ -987,6 +1009,170 @@
 .room-no-equipment {
   margin: 0;
   font-size: 0.86rem;
+}
+
+.room-card-foot {
+  margin-top: auto;
+  padding-top: 16px;
+  display: flex;
+}
+
+.room-reserve-btn {
+  width: 100%;
+  padding: 11px 16px;
+}
+
+/* ── Boîte de dialogue de réservation ───────────────────────────── */
+
+.reservation-success {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.reservation-success > svg {
+  color: var(--ok);
+  flex: 0 0 auto;
+}
+
+.reservation-success .link-arrow {
+  margin-left: auto;
+  color: var(--ok);
+}
+
+.dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(4px);
+  animation: fadeIn 0.18s ease both;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.room-dialog {
+  width: 100%;
+  max-width: 470px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  background: #fff;
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg);
+  padding: 24px 24px 22px;
+  outline: none;
+  animation: dialogIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes dialogIn {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.dialog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.dialog-head .eyebrow {
+  margin-bottom: 6px;
+}
+
+.dialog-head h2 {
+  font-size: 1.3rem;
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+
+.dialog-room-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.dialog-room-meta svg {
+  color: var(--primary);
+}
+
+.dialog-dot {
+  color: var(--muted-2);
+}
+
+.dialog-close {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  color: var(--muted);
+  background: #f8fafc;
+  border: 1px solid var(--line);
+}
+
+.dialog-close:hover:not(:disabled) {
+  background: #f1f5f9;
+  color: var(--ink);
+}
+
+.dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dialog-form .filter-field {
+  flex: none;
+}
+
+.dialog-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid var(--line-soft);
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  text-transform: capitalize;
+  line-height: 1.4;
+}
+
+.dialog-summary svg {
+  color: var(--primary);
+  flex: 0 0 auto;
+}
+
+.room-dialog .alert {
+  margin: 0;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.dialog-actions .btn {
+  flex: 1 1 auto;
 }
 
 /* ── Réservations ───────────────────────────────────────────────── */

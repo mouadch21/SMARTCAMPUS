@@ -1,14 +1,14 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { AuthProvider } from "../auth/AuthContext";
-import { listRooms, type Room } from "../api/client";
+import { createReservation, listRooms, type Room } from "../api/client";
 
 vi.mock("../api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api/client")>();
-  return { ...actual, listRooms: vi.fn() };
+  return { ...actual, listRooms: vi.fn(), createReservation: vi.fn() };
 });
 
 const rooms: Room[] = [
@@ -37,6 +37,7 @@ function mount(path = "/salles") {
 beforeEach(() => {
   sessionStorage.clear();
   vi.mocked(listRooms).mockResolvedValue(rooms);
+  vi.mocked(createReservation).mockReset();
 });
 
 describe("consultation des salles", () => {
@@ -85,5 +86,50 @@ describe("consultation des salles", () => {
     mount();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Impossible de charger les salles.");
+  });
+});
+
+describe("réservation d'une salle", () => {
+  it("crée une réservation depuis la carte d'une salle", async () => {
+    vi.mocked(createReservation).mockResolvedValue({
+      id: 9,
+      roomId: 1,
+      roomName: "Amphi A",
+      roomCapacity: 150,
+      date: "2026-12-27",
+      timeSlot: "14:00-16:00",
+    });
+    const user = userEvent.setup();
+    mount();
+
+    await screen.findByRole("heading", { name: "Amphi A" });
+    await user.click(screen.getByRole("button", { name: "Réserver Amphi A" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Créneau horaire"), "14:00-16:00");
+    await user.click(screen.getByRole("button", { name: "Confirmer la réservation" }));
+
+    await waitFor(() => expect(createReservation).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ roomId: 1, timeSlot: "14:00-16:00" }),
+    ));
+    expect(await screen.findByText(/Réservation confirmée/)).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("affiche le message du serveur quand le créneau est déjà pris", async () => {
+    const { ApiError } = await import("../api/client");
+    vi.mocked(createReservation).mockRejectedValue(
+      new ApiError(409, "Ce créneau est déjà réservé pour cette salle. Choisissez un autre horaire."),
+    );
+    const user = userEvent.setup();
+    mount();
+
+    await screen.findByRole("heading", { name: "Amphi A" });
+    await user.click(screen.getByRole("button", { name: "Réserver Amphi A" }));
+    await user.click(screen.getByRole("button", { name: "Confirmer la réservation" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ce créneau est déjà réservé");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });

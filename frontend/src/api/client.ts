@@ -92,6 +92,36 @@ export async function cancelReservation(token: string, id: number): Promise<void
   });
 }
 
+export interface CreateReservationInput {
+  roomId: number;
+  date: string;
+  timeSlot: string;
+}
+
+export async function createReservation(
+  token: string,
+  input: CreateReservationInput,
+): Promise<Reservation> {
+  const text = await request("/api/reservations", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(input),
+  });
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new ApiError(200, "Réponse invalide du serveur.");
+  }
+  if (!isReservation(data)) {
+    throw new ApiError(200, "Réponse invalide du serveur.");
+  }
+  return data;
+}
+
 function isRoom(value: unknown): value is Room {
   if (typeof value !== "object" || value === null) return false;
   const room = value as Record<string, unknown>;

@@ -1,13 +1,18 @@
 package com.example.demo.controller;
 
+import com.example.demo.dto.CreateReservationRequest;
 import com.example.demo.dto.ReservationResponse;
+import com.example.demo.service.ReservationException;
 import com.example.demo.service.ReservationService;
 import java.security.Principal;
 import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -36,6 +41,22 @@ public class ReservationController {
     @GetMapping("/{id}")
     public ReservationResponse getMyReservation(@PathVariable Long id, Principal principal) {
         return reservationService.getReservationForUser(id, principal.getName());
+    }
+
+    /**
+     * POST /api/reservations — crée une réservation pour l'utilisateur connecté.
+     */
+    @PostMapping
+    public ResponseEntity<?> createReservation(
+            @RequestBody(required = false) CreateReservationRequest request,
+            Principal principal
+    ) {
+        try {
+            ReservationResponse created = reservationService.createReservation(principal.getName(), request);
+            return ResponseEntity.status(HttpStatus.CREATED).body(created);
+        } catch (ReservationException exception) {
+            return ResponseEntity.status(exception.getStatus()).body(exception.getMessage());
+        }
     }
 
     /**

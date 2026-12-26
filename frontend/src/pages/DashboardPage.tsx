@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { listRooms } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { displayName } from "../auth/session";
 import { AppShell } from "../components/AppShell";
@@ -9,8 +11,24 @@ const sessionDate = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "l
 const sessionTime = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
 export function DashboardPage() {
-  const { email, expiresAt } = useAuth();
+  const { email, expiresAt, token } = useAuth();
+  const [roomCount, setRoomCount] = useState<number | null>(null);
   const now = Date.now();
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    listRooms(token)
+      .then((rooms) => {
+        if (active) setRoomCount(rooms.length);
+      })
+      .catch(() => {
+        if (active) setRoomCount(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [token]);
 
   const name = displayName(email);
   const today = new Date(now);
@@ -70,6 +88,16 @@ export function DashboardPage() {
             </div>
             <strong className="stat-value small">{email}</strong>
             <span className="stat-hint">Adresse associée à ce compte</span>
+          </article>
+          <article className="stat stat-rooms">
+            <div className="stat-top">
+              <span className="stat-icon">
+                <Icon name="building" size={18} />
+              </span>
+              <span className="stat-label">Salles</span>
+            </div>
+            <strong className="stat-value">{roomCount ?? "—"}</strong>
+            <span className="stat-hint">espaces réservables à l’ENSA Khouribga</span>
           </article>
           <article className="stat stat-session">
             <div className="stat-top">
