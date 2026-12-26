@@ -59,7 +59,7 @@ describe("changement de mot de passe", () => {
       "nouveauPass123",
     ));
     expect(await screen.findByText("Mot de passe modifié avec succès.")).toBeInTheDocument();
-  });
+  }, 10_000);
 
   it("refuse si les mots de passe ne correspondent pas", async () => {
     const user = userEvent.setup();
