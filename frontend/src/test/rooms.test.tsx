@@ -4,11 +4,11 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { AuthProvider } from "../auth/AuthContext";
-import { createReservation, listRooms, type Room } from "../api/client";
+import { createReservation, getRoomAvailability, listRooms, type Room } from "../api/client";
 
 vi.mock("../api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api/client")>();
-  return { ...actual, listRooms: vi.fn(), createReservation: vi.fn() };
+  return { ...actual, listRooms: vi.fn(), createReservation: vi.fn(), getRoomAvailability: vi.fn() };
 });
 
 const rooms: Room[] = [
@@ -38,6 +38,12 @@ beforeEach(() => {
   sessionStorage.clear();
   vi.mocked(listRooms).mockResolvedValue(rooms);
   vi.mocked(createReservation).mockReset();
+  vi.mocked(getRoomAvailability).mockReset();
+  vi.mocked(getRoomAvailability).mockResolvedValue({
+    roomId: 1,
+    date: "2026-12-27",
+    bookedSlots: [],
+  });
 });
 
 describe("consultation des salles", () => {
@@ -131,5 +137,26 @@ describe("réservation d'une salle", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Ce créneau est déjà réservé");
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("grise les créneaux déjà pris ou qui chevauchent une réservation", async () => {
+    vi.mocked(getRoomAvailability).mockResolvedValue({
+      roomId: 1,
+      date: "2026-12-27",
+      bookedSlots: ["09:00-11:00"],
+    });
+    const user = userEvent.setup();
+    mount();
+
+    await screen.findByRole("heading", { name: "Amphi A" });
+    await user.click(screen.getByRole("button", { name: "Réserver Amphi A" }));
+
+    const select = screen.getByLabelText("Créneau horaire");
+    await waitFor(() => expect(screen.getByRole("option", { name: "08:00-10:00" })).toBeDisabled());
+    expect(screen.getByRole("option", { name: "08:30-10:30" })).toBeDisabled();
+    expect(screen.getByRole("option", { name: "10:00-12:00" })).toBeDisabled();
+    expect(screen.getByRole("option", { name: "12:00-14:00" })).toBeEnabled();
+    expect(select).toHaveValue("12:00-14:00");
+    expect(screen.getByText(/Déjà réservé/)).toHaveTextContent("09:00-11:00");
   });
 });

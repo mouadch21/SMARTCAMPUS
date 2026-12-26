@@ -2,6 +2,7 @@ package com.example.demo.service;
 
 import com.example.demo.dto.CreateReservationRequest;
 import com.example.demo.dto.ReservationResponse;
+import com.example.demo.dto.RoomAvailabilityResponse;
 import com.example.demo.repository.ReservationRepository;
 import com.example.demo.repository.ReservationRepository.ReservationWithOwner;
 import java.time.LocalDate;
@@ -32,6 +33,22 @@ public class ReservationService {
 
     public ReservationResponse getReservationForUser(Long reservationId, String requestingEmail) {
         return requireOwnedReservation(reservationId, requestingEmail);
+    }
+
+    /** Creneaux deja reserves pour une salle a une date donnee (consultation avant reservation). */
+    public RoomAvailabilityResponse getRoomAvailability(Long roomId, String rawDate) {
+        String date = requireAnyDate(rawDate);
+        if (!reservationRepository.roomExists(roomId)) {
+            throw new ReservationException(HttpStatus.NOT_FOUND, "Salle introuvable.");
+        }
+        List<String> bookedSlots = reservationRepository.findTimeSlotsByRoomAndDate(roomId, date)
+                .stream()
+                .map(slot -> slot == null ? "" : slot.trim())
+                .filter(slot -> !slot.isEmpty())
+                .distinct()
+                .sorted()
+                .toList();
+        return new RoomAvailabilityResponse(roomId, date, bookedSlots);
     }
 
     @Transactional
@@ -82,22 +99,25 @@ public class ReservationService {
     }
 
     private static String requireDate(String raw) {
-        if (raw == null || raw.isBlank()) {
-            throw new ReservationException(HttpStatus.BAD_REQUEST,
-                    "La date est obligatoire (format AAAA-MM-JJ).");
-        }
-        LocalDate date;
-        try {
-            date = LocalDate.parse(raw.trim());
-        } catch (DateTimeParseException exception) {
-            throw new ReservationException(HttpStatus.BAD_REQUEST,
-                    "Date invalide : utilisez le format AAAA-MM-JJ.");
-        }
+        LocalDate date = LocalDate.parse(requireAnyDate(raw));
         if (date.isBefore(LocalDate.now())) {
             throw new ReservationException(HttpStatus.BAD_REQUEST,
                     "La date doit être aujourd'hui ou dans le futur.");
         }
         return date.toString();
+    }
+
+    private static String requireAnyDate(String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw new ReservationException(HttpStatus.BAD_REQUEST,
+                    "La date est obligatoire (format AAAA-MM-JJ).");
+        }
+        try {
+            return LocalDate.parse(raw.trim()).toString();
+        } catch (DateTimeParseException exception) {
+            throw new ReservationException(HttpStatus.BAD_REQUEST,
+                    "Date invalide : utilisez le format AAAA-MM-JJ.");
+        }
     }
 
     private static String requireTimeSlot(String raw) {

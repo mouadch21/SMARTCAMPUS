@@ -1138,6 +1138,30 @@
   flex: none;
 }
 
+.dialog-availability {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: -4px 0 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.dialog-availability svg {
+  color: var(--primary);
+  flex: 0 0 auto;
+}
+
+.dialog-availability strong {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.input-icon select option:disabled {
+  color: var(--muted-2);
+}
+
 .dialog-summary {
   display: flex;
   align-items: center;

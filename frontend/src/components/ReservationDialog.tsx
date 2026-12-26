@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ApiError, createReservation, type Reservation, type Room } from "../api/client";
+import {
+  ApiError,
+  createReservation,
+  getRoomAvailability,
+  type Reservation,
+  type Room,
+} from "../api/client";
 import { Icon } from "./Icon";
 
 const TIME_SLOTS = [
@@ -29,6 +35,23 @@ function formatLongDate(value: string): string {
     : date.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 }
 
+function slotMinutes(slot: string): [number, number] | null {
+  const match = /^(\d{2}):(\d{2})-(\d{2}):(\d{2})$/.exec(slot.trim());
+  if (!match) return null;
+  const start = Number(match[1]) * 60 + Number(match[2]);
+  const end = Number(match[3]) * 60 + Number(match[4]);
+  return start < end ? [start, end] : null;
+}
+
+function slotOverlaps(slot: string, booked: string[]): boolean {
+  const range = slotMinutes(slot);
+  if (!range) return false;
+  return booked.some((busy) => {
+    const other = slotMinutes(busy);
+    return other !== null && range[0] < other[1] && other[0] < range[1];
+  });
+}
+
 interface ReservationDialogProps {
   room: Room;
   token: string;
@@ -43,6 +66,8 @@ export function ReservationDialog({ room, token, onClose, onCreated }: Reservati
 
   const [date, setDate] = useState(isoDate(tomorrow));
   const [timeSlot, setTimeSlot] = useState(TIME_SLOTS[2]);
+  const [bookedSlots, setBookedSlots] = useState<string[]>([]);
+  const [checkingSlots, setCheckingSlots] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -62,9 +87,48 @@ export function ReservationDialog({ room, token, onClose, onCreated }: Reservati
     };
   }, [onClose, submitting]);
 
+  useEffect(() => {
+    let active = true;
+    setBookedSlots([]);
+    setCheckingSlots(true);
+    getRoomAvailability(token, room.id, date)
+      .then((availability) => {
+        if (active) setBookedSlots(availability.bookedSlots);
+      })
+      .catch(() => {
+        if (active) setBookedSlots([]);
+      })
+      .finally(() => {
+        if (active) setCheckingSlots(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [token, room.id, date]);
+
+  useEffect(() => {
+    if (checkingSlots) return;
+    if (slotOverlaps(timeSlot, bookedSlots)) {
+      const firstFree = TIME_SLOTS.find((slot) => !slotOverlaps(slot, bookedSlots));
+      if (firstFree) setTimeSlot(firstFree);
+    }
+  }, [checkingSlots, bookedSlots, timeSlot]);
+
+  const availableSlots = TIME_SLOTS.filter((slot) => !slotOverlaps(slot, bookedSlots));
+  const noSlotAvailable = !checkingSlots && availableSlots.length === 0;
+
+  async function refreshAvailability() {
+    try {
+      const availability = await getRoomAvailability(token, room.id, date);
+      setBookedSlots(availability.bookedSlots);
+    } catch {
+      /* Le serveur reste seul juge au moment de valider la réservation. */
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting) return;
+    if (submitting || noSlotAvailable) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -75,6 +139,9 @@ export function ReservationDialog({ room, token, onClose, onCreated }: Reservati
         ? cause.message
         : "Impossible de créer la réservation. Réessayez.");
       setSubmitting(false);
+      if (cause instanceof ApiError && cause.status === 409) {
+        void refreshAvailability();
+      }
     }
   }
 
@@ -145,16 +212,35 @@ export function ReservationDialog({ room, token, onClose, onCreated }: Reservati
                 onChange={(event) => setTimeSlot(event.target.value)}
               >
                 {TIME_SLOTS.map((slot) => (
-                  <option key={slot} value={slot}>{slot}</option>
+                  <option key={slot} value={slot} disabled={slotOverlaps(slot, bookedSlots)}>
+                    {slot}
+                  </option>
                 ))}
               </select>
             </span>
           </label>
 
+          {(checkingSlots || bookedSlots.length > 0) && (
+            <p className="dialog-availability">
+              <Icon name="info" size={14} />
+              {checkingSlots ? (
+                "Vérification des disponibilités…"
+              ) : (
+                <span>Déjà réservé : <strong>{bookedSlots.join(" · ")}</strong></span>
+              )}
+            </p>
+          )}
+
           <p className="dialog-summary">
             <Icon name="info" size={15} />
             {formatLongDate(date)} · {timeSlot}
           </p>
+
+          {noSlotAvailable && (
+            <p className="alert err" role="alert">
+              Tous les créneaux sont déjà réservés pour cette date. Choisissez une autre date.
+            </p>
+          )}
 
           {error && <p className="alert err" role="alert">{error}</p>}
 
@@ -162,7 +248,7 @@ export function ReservationDialog({ room, token, onClose, onCreated }: Reservati
             <button type="button" className="btn ghost" onClick={onClose} disabled={submitting}>
               Annuler
             </button>
-            <button type="submit" className="btn primary" disabled={submitting}>
+            <button type="submit" className="btn primary" disabled={submitting || noSlotAvailable}>
               {submitting ? (
                 <>
                   <span className="spinner" aria-hidden="true" />

@@ -231,4 +231,50 @@ class ReservationControllerTest {
                         .content(body))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void returnsBookedSlotsForRoomAndDate() throws Exception {
+        String date = LocalDate.now().plusDays(8).toString();
+        String body = "{\"roomId\":" + roomId + ",\"date\":\"" + date + "\",\"timeSlot\":\"10:00-12:00\"}";
+
+        mockMvc.perform(post("/api/reservations")
+                        .header("Authorization", "Bearer " + jwtService.generateToken(USER_EMAIL))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/rooms/" + roomId + "/availability")
+                        .param("date", date)
+                        .header("Authorization", "Bearer " + jwtService.generateToken(OTHER_EMAIL)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.roomId").value(roomId))
+                .andExpect(jsonPath("$.date").value(date))
+                .andExpect(jsonPath("$.bookedSlots.length()").value(1))
+                .andExpect(jsonPath("$.bookedSlots[0]").value("10:00-12:00"));
+    }
+
+    @Test
+    void rejectsAvailabilityWithInvalidDate() throws Exception {
+        mockMvc.perform(get("/api/rooms/" + roomId + "/availability")
+                        .param("date", "demain")
+                        .header("Authorization", "Bearer " + jwtService.generateToken(USER_EMAIL)))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("Date invalide")));
+    }
+
+    @Test
+    void returnsNotFoundForAvailabilityOfUnknownRoom() throws Exception {
+        mockMvc.perform(get("/api/rooms/99999/availability")
+                        .param("date", LocalDate.now().plusDays(2).toString())
+                        .header("Authorization", "Bearer " + jwtService.generateToken(USER_EMAIL)))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string(containsString("Salle introuvable")));
+    }
+
+    @Test
+    void rejectsAvailabilityWithoutAuthentication() throws Exception {
+        mockMvc.perform(get("/api/rooms/" + roomId + "/availability")
+                        .param("date", LocalDate.now().plusDays(2).toString()))
+                .andExpect(status().isUnauthorized());
+    }
 }

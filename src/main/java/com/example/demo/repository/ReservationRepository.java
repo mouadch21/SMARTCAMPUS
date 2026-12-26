@@ -92,7 +92,7 @@ public class ReservationRepository {
 
     public List<String> findTimeSlotsByRoomAndDate(Long roomId, String date) {
         return jdbcTemplate.queryForList(
-                "SELECT time_slot FROM reservations WHERE room_id = ? AND date = CAST(? AS DATE)",
+                "SELECT time_slot FROM reservations WHERE room_id = ? AND date = CAST(? AS DATE) ORDER BY time_slot",
                 String.class,
                 roomId,
                 date

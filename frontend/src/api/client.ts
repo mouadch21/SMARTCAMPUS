@@ -92,6 +92,33 @@ export async function cancelReservation(token: string, id: number): Promise<void
   });
 }
 
+export interface RoomAvailability {
+  roomId: number;
+  date: string;
+  bookedSlots: string[];
+}
+
+export async function getRoomAvailability(
+  token: string,
+  roomId: number,
+  date: string,
+): Promise<RoomAvailability> {
+  const text = await request(
+    `/api/rooms/${roomId}/availability?date=${encodeURIComponent(date)}`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new ApiError(200, "Réponse invalide du serveur.");
+  }
+  if (!isRoomAvailability(data)) {
+    throw new ApiError(200, "Réponse invalide du serveur.");
+  }
+  return data;
+}
+
 export interface CreateReservationInput {
   roomId: number;
   date: string;
@@ -130,6 +157,15 @@ function isRoom(value: unknown): value is Room {
     && typeof room.capacity === "number"
     && Array.isArray(room.equipment)
     && room.equipment.every((item) => typeof item === "string");
+}
+
+function isRoomAvailability(value: unknown): value is RoomAvailability {
+  if (typeof value !== "object" || value === null) return false;
+  const a = value as Record<string, unknown>;
+  return typeof a.roomId === "number"
+    && typeof a.date === "string"
+    && Array.isArray(a.bookedSlots)
+    && a.bookedSlots.every((slot) => typeof slot === "string");
 }
 
 function isReservation(value: unknown): value is Reservation {
