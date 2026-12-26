@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ApiError, cancelReservation, listMyReservations, type Reservation } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { AppShell } from "../components/AppShell";
+import { Icon } from "../components/Icon";
 
 function formatDate(iso: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
@@ -14,6 +15,23 @@ function formatDate(iso: string): string {
     : date.toLocaleDateString("fr-FR", {
         weekday: "long", year: "numeric", month: "long", day: "numeric",
       });
+}
+
+function startTime(reservation: Reservation): number {
+  const [start] = reservation.timeSlot.split("-");
+  return new Date(reservation.date + "T" + (start ?? "").trim()).getTime();
+}
+
+function badgeParts(iso: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  const date = match
+    ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+    : new Date(iso);
+  if (Number.isNaN(date.getTime())) return { day: "--", month: "" };
+  return {
+    day: String(date.getDate()).padStart(2, "0"),
+    month: date.toLocaleDateString("fr-FR", { month: "short" }).replace(".", ""),
+  };
 }
 
 export function ReservationsPage() {
@@ -63,76 +81,124 @@ export function ReservationsPage() {
 
   return (
     <AppShell>
-      <main className="content">
-        <h1>Mes réservations</h1>
-        <p className="muted">Consultez et gérez vos réservations de salles.</p>
+      <main className="content page-enter">
+        <header className="page-head">
+          <div>
+            <span className="eyebrow">
+              <Icon name="calendar" size={14} />
+              Planning
+            </span>
+            <h1>Mes réservations</h1>
+            <p className="muted">Consultez et gérez vos réservations de salles.</p>
+          </div>
+          {!loading && !error && reservations.length > 0 && (
+            <div className="head-stat">
+              <strong>{reservations.length}</strong>
+              <span>{reservations.length > 1 ? "réservations" : "réservation"}</span>
+            </div>
+          )}
+        </header>
 
         {cancelError && (
           <p className="alert err" role="alert">{cancelError}</p>
         )}
 
         {loading ? (
-          <p role="status">Chargement de vos réservations…</p>
+          <div className="loading-state" role="status">
+            <span className="spinner" aria-hidden="true" />
+            Chargement de vos réservations…
+          </div>
         ) : error ? (
           <p className="alert err" role="alert">{error}</p>
         ) : reservations.length === 0 ? (
           <section className="empty">
+            <span className="empty-ico" aria-hidden="true">
+              <Icon name="calendar" size={26} />
+            </span>
             <h2>Aucune réservation</h2>
             <p className="muted">Vous n'avez pas encore effectué de réservation.</p>
-            <Link className="btn primary room-link" to="/salles">Consulter les salles</Link>
+            <Link className="btn primary room-link" to="/salles">
+              Consulter les salles
+              <Icon name="arrowRight" size={17} />
+            </Link>
           </section>
         ) : (
           <section className="reservation-list" aria-label="Liste de mes réservations">
-            {reservations.map((res) => (
-              <article className="reservation-card" key={res.id}>
-                <div className="reservation-card-heading">
-                  <h2>{res.roomName}</h2>
-                  <span className="reservation-slot">{res.timeSlot}</span>
-                </div>
-                <dl className="reservation-details">
-                  <div>
-                    <dt>Date</dt>
-                    <dd className="reservation-date">{formatDate(res.date)}</dd>
-                  </div>
-                  {res.roomCapacity !== undefined && (
-                    <div>
-                      <dt>Capacité</dt>
-                      <dd>{res.roomCapacity} places</dd>
+            {reservations.map((res) => {
+              const badge = badgeParts(res.date);
+              const isPast = startTime(res) < Date.now();
+              return (
+                <article className="reservation-card" key={res.id}>
+                  <div className="reservation-card-heading">
+                    <span className={`res-date-badge${isPast ? " past" : ""}`} aria-hidden="true">
+                      <strong>{badge.day}</strong>
+                      <span>{badge.month}</span>
+                    </span>
+                    <div className="res-title">
+                      <h2>{res.roomName}</h2>
+                      <span className="reservation-slot">
+                        <Icon name="clock" size={14} />
+                        {res.timeSlot}
+                      </span>
                     </div>
-                  )}
-                </dl>
+                    <span className={`status-badge ${isPast ? "past" : "upcoming"}`}>
+                      {isPast ? "Passée" : "À venir"}
+                    </span>
+                  </div>
+                  <dl className="reservation-details">
+                    <div>
+                      <dt>
+                        <Icon name="calendar" size={15} />
+                        Date
+                      </dt>
+                      <dd className="reservation-date">{formatDate(res.date)}</dd>
+                    </div>
+                    {res.roomCapacity !== undefined && (
+                      <div>
+                        <dt>
+                          <Icon name="users" size={15} />
+                          Capacité
+                        </dt>
+                        <dd>{res.roomCapacity} places</dd>
+                      </div>
+                    )}
+                  </dl>
 
-                {confirmId === res.id ? (
-                  <span
-                    className="confirm"
-                    role="alertdialog"
-                    aria-label={`Confirmer l'annulation de la réservation pour ${res.roomName}`}
-                  >
-                    <button
-                      className="btn danger"
-                      onClick={() => handleCancel(res.id)}
-                      disabled={cancellingId === res.id}
-                    >
-                      {cancellingId === res.id ? "Annulation…" : "Confirmer l'annulation"}
-                    </button>
-                    <button
-                      className="btn ghost"
-                      onClick={() => setConfirmId(null)}
-                      disabled={cancellingId === res.id}
-                    >
-                      Retour
-                    </button>
-                  </span>
-                ) : (
-                  <button
-                    className="btn ghost"
-                    onClick={() => setConfirmId(res.id)}
-                  >
-                    Annuler la réservation
-                  </button>
-                )}
-              </article>
-            ))}
+                  <div className="reservation-footer">
+                    {confirmId === res.id ? (
+                      <span
+                        className="confirm"
+                        role="alertdialog"
+                        aria-label={`Confirmer l'annulation de la réservation pour ${res.roomName}`}
+                      >
+                        <button
+                          className="btn danger"
+                          onClick={() => handleCancel(res.id)}
+                          disabled={cancellingId === res.id}
+                        >
+                          {cancellingId === res.id ? "Annulation…" : "Confirmer l'annulation"}
+                        </button>
+                        <button
+                          className="btn ghost"
+                          onClick={() => setConfirmId(null)}
+                          disabled={cancellingId === res.id}
+                        >
+                          Retour
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        className="btn ghost danger-hover"
+                        onClick={() => setConfirmId(res.id)}
+                      >
+                        <Icon name="trash" size={15} />
+                        Annuler la réservation
+                      </button>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
           </section>
         )}
       </main>

@@ -9,6 +9,7 @@ import {
 } from "../api/assistant";
 import { useAuth } from "../auth/AuthContext";
 import { AppShell } from "../components/AppShell";
+import { Icon } from "../components/Icon";
 import { MessageText } from "../components/MessageText";
 
 interface Message {
@@ -104,12 +105,26 @@ export function AssistantPage() {
 
   return (
     <AppShell>
-      <main className="content">
-        <h1>Assistant SmartCampus</h1>
-        <p className="muted">
-          Posez une question en langage naturel : l'assistant consulte les salles, les équipements et les
-          réservations réelles de l'application.
-        </p>
+      <main className="content page-enter">
+        <header className="page-head">
+          <div>
+            <span className="eyebrow">
+              <Icon name="sparkles" size={14} />
+              Intelligence artificielle
+            </span>
+            <h1>Assistant SmartCampus</h1>
+            <p className="muted">
+              Posez une question en langage naturel : l'assistant consulte les salles, les équipements et les
+              réservations réelles de l'application.
+            </p>
+          </div>
+          {status?.configured && (
+            <span className="head-chip">
+              <span className="pulse-dot" aria-hidden="true" />
+              Assistant en ligne
+            </span>
+          )}
+        </header>
 
         {notConfigured && (
           <p className="alert err" role="alert">
@@ -120,13 +135,18 @@ export function AssistantPage() {
 
         <section className="chat" aria-label="Conversation avec l'assistant">
           <div className="chat-head">
-            <div>
-              <h2>Conversation</h2>
-              {status?.configured && (
-                <p className="chat-model">
-                  Modèle <strong>{status.model}</strong> · {status.provider} · open source
-                </p>
-              )}
+            <div className="chat-identity">
+              <span className="bot-avatar" aria-hidden="true">
+                <Icon name="bot" size={22} />
+              </span>
+              <div>
+                <h2>Conversation</h2>
+                {status?.configured && (
+                  <p className="chat-model">
+                    Modèle <strong>{status.model}</strong> · {status.provider} · open source
+                  </p>
+                )}
+              </div>
             </div>
             {messages.length > 0 && (
               <button
@@ -135,6 +155,7 @@ export function AssistantPage() {
                 onClick={() => { setMessages([]); setError(null); }}
                 disabled={pending}
               >
+                <Icon name="trash" size={15} />
                 Effacer
               </button>
             )}
@@ -143,12 +164,16 @@ export function AssistantPage() {
           <div className="chat-log" role="log" aria-live="polite" ref={logRef}>
             {messages.length === 0 && !pending && (
               <div className="chat-empty">
+                <span className="chat-empty-icon" aria-hidden="true">
+                  <Icon name="sparkles" size={26} />
+                </span>
                 <p>Commencez par une question, par exemple :</p>
-                <ul>
+                <ul className="chat-suggestions">
                   {SUGGESTIONS.map((suggestion) => (
                     <li key={suggestion}>
                       <button type="button" className="chat-suggestion" onClick={() => void send(suggestion)}>
-                        {suggestion}
+                        <span>{suggestion}</span>
+                        <Icon name="arrowRight" size={16} />
                       </button>
                     </li>
                   ))}
@@ -157,29 +182,47 @@ export function AssistantPage() {
             )}
 
             {messages.map((message) => (
-              <article key={message.id} className={`msg ${message.role}`}>
-                <span className="msg-role">{message.role === "user" ? "Vous" : "Assistant"}</span>
-                <MessageText content={message.content} />
-                {message.tools && message.tools.length > 0 && (
-                  <ul className="msg-tools" aria-label="Données consultées">
-                    {message.tools.map((tool, index) => (
-                      <li key={`${tool.tool}-${index}`}>{tool.label}</li>
-                    ))}
-                  </ul>
-                )}
-                {message.role === "assistant" && message.latencyMs ? (
-                  <span className="msg-meta">
-                    {message.model} · {(message.latencyMs / 1000).toFixed(1)} s
-                  </span>
-                ) : null}
-              </article>
+              <div key={message.id} className={`msg-row-wrap ${message.role}`}>
+                <span className={`msg-avatar ${message.role}`} aria-hidden="true">
+                  <Icon name={message.role === "assistant" ? "bot" : "user"} size={17} />
+                </span>
+                <article className={`msg ${message.role}`}>
+                  <span className="msg-role">{message.role === "user" ? "Vous" : "Assistant"}</span>
+                  <MessageText content={message.content} />
+                  {message.tools && message.tools.length > 0 && (
+                    <ul className="msg-tools" aria-label="Données consultées">
+                      {message.tools.map((tool, index) => (
+                        <li key={`${tool.tool}-${index}`}>
+                          <Icon name="check" size={13} />
+                          <span>{tool.label}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {message.role === "assistant" && message.latencyMs ? (
+                    <span className="msg-meta">
+                      {message.model} · {(message.latencyMs / 1000).toFixed(1)} s
+                    </span>
+                  ) : null}
+                </article>
+              </div>
             ))}
 
             {pending && (
-              <article className="msg assistant pending">
-                <span className="msg-role">Assistant</span>
-                <p className="msg-text">Recherche dans les salles et les réservations…</p>
-              </article>
+              <div className="msg-row-wrap assistant">
+                <span className="msg-avatar assistant" aria-hidden="true">
+                  <Icon name="bot" size={17} />
+                </span>
+                <article className="msg assistant pending">
+                  <span className="msg-role">Assistant</span>
+                  <p className="msg-text typing">
+                    <span className="typing-dots" aria-hidden="true">
+                      <i /><i /><i />
+                    </span>
+                    Recherche dans les salles et les réservations…
+                  </p>
+                </article>
+              </div>
             )}
 
             {error && <p className="alert err" role="alert">{error}</p>}
@@ -187,20 +230,24 @@ export function AssistantPage() {
 
           <form className="chat-form" onSubmit={handleSubmit}>
             <label className="sr-only" htmlFor="assistant-input">Votre question</label>
-            <textarea
-              id="assistant-input"
-              rows={2}
-              value={input}
-              placeholder="Ex. : quelles salles sont libres vendredi à 14h ?"
-              onChange={(event) => setInput(event.target.value)}
-              onKeyDown={handleKeyDown}
-              disabled={pending}
-            />
-            <button className="btn primary chat-send" type="submit" disabled={pending || input.trim() === ""}>
-              {pending ? "…" : "Envoyer"}
-            </button>
+            <div className="composer">
+              <textarea
+                id="assistant-input"
+                rows={1}
+                value={input}
+                placeholder="Ex. : quelles salles sont libres vendredi à 14h ?"
+                onChange={(event) => setInput(event.target.value)}
+                onKeyDown={handleKeyDown}
+                disabled={pending}
+              />
+              <button className="btn primary chat-send" type="submit" disabled={pending || input.trim() === ""}>
+                {pending ? "…" : "Envoyer"}
+                <Icon name="send" size={16} />
+              </button>
+            </div>
           </form>
           <p className="chat-note">
+            <Icon name="info" size={14} />
             L'assistant ne crée aucune réservation : pour réserver, utilisez la page Salles puis Mes réservations.
           </p>
         </section>

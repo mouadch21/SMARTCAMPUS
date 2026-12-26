@@ -3,6 +3,7 @@ import { useAuth } from "../auth/AuthContext";
 import { decodeJwt } from "../auth/jwt";
 import { displayName, formatDateTime, formatRemaining } from "../auth/session";
 import { AppShell } from "../components/AppShell";
+import { Icon } from "../components/Icon";
 
 export function ProfilePage() {
   const { token, email, expiresAt, logout } = useAuth();
@@ -12,8 +13,15 @@ export function ProfilePage() {
     const id = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, []);
-  const iat = token ? decodeJwt(token)?.iat : undefined;
+  const payload = token ? decodeJwt(token) : null;
+  const iat = payload?.iat;
+  const exp = payload?.exp;
   const name = displayName(email);
+  const totalMs = iat && exp ? (exp - iat) * 1000 : null;
+  const remainingPct =
+    expiresAt && totalMs
+      ? Math.max(0, Math.min(100, ((expiresAt - now) / totalMs) * 100))
+      : null;
 
   async function copyEmail() {
     if (!email) return;
@@ -26,37 +34,106 @@ export function ProfilePage() {
 
   return (
     <AppShell>
-      <main className="content">
-        <section className="profile-head">
-          <span className="avatar big" aria-hidden="true">{name.charAt(0)}</span>
-          <div>
-            <h1>{name}</h1>
-            <p className="muted">{email}</p>
+      <main className="content page-enter">
+        <section className="profile-hero">
+          <span className="profile-cover" aria-hidden="true" />
+          <div className="profile-hero-body">
+            <span className="avatar big" aria-hidden="true">{name.charAt(0)}</span>
+            <div className="profile-title">
+              <span className="eyebrow">
+                <Icon name="user" size={14} />
+                Profil
+              </span>
+              <h1>{name}</h1>
+              <p className="muted">{email}</p>
+            </div>
+            <span className="profile-badge">
+              <span className="pulse-dot" aria-hidden="true" />
+              Session sécurisée
+            </span>
           </div>
         </section>
 
-        <section className="panel" aria-labelledby="p-account">
-          <h2 id="p-account">Compte</h2>
-          <dl className="kv">
-            <dt>Adresse courriel</dt>
-            <dd>{email} <button className="link" onClick={copyEmail}>{copied ? "Copié" : "Copier"}</button></dd>
-            <dt>Authentification</dt>
-            <dd>Jeton JWT (Bearer)</dd>
-          </dl>
-        </section>
+        <div className="profile-grid">
+          <section className="panel" aria-labelledby="p-account">
+            <div className="panel-head">
+              <span className="panel-icon">
+                <Icon name="mail" size={18} />
+              </span>
+              <h2 id="p-account">Compte</h2>
+            </div>
+            <dl className="kv">
+              <dt>Adresse courriel</dt>
+              <dd>
+                {email}
+                <button className="link" onClick={copyEmail}>
+                  <Icon name="copy" size={14} />
+                  {copied ? "Copié" : "Copier"}
+                </button>
+              </dd>
+              <dt>Authentification</dt>
+              <dd>Jeton JWT (Bearer)</dd>
+            </dl>
+          </section>
 
-        <section className="panel" aria-labelledby="p-session">
-          <h2 id="p-session">Session</h2>
-          <dl className="kv">
-            <dt>Connexion</dt>
-            <dd>{iat ? formatDateTime(iat * 1000) : "-"}</dd>
-            <dt>Expiration</dt>
-            <dd>{expiresAt ? formatDateTime(expiresAt) : "-"}</dd>
-            <dt>Temps restant</dt>
-            <dd>{expiresAt ? formatRemaining(expiresAt - now) : "-"}</dd>
-          </dl>
-          <p className="muted small">Le jeton reste dans cet onglet uniquement et disparaît à la fermeture.</p>
-          <button className="btn ghost" onClick={logout}>Fermer la session</button>
+          <section className="panel" aria-labelledby="p-session">
+            <div className="panel-head">
+              <span className="panel-icon">
+                <Icon name="clock" size={18} />
+              </span>
+              <h2 id="p-session">Session</h2>
+            </div>
+            <dl className="kv">
+              <dt>Connexion</dt>
+              <dd>{iat ? formatDateTime(iat * 1000) : "-"}</dd>
+              <dt>Expiration</dt>
+              <dd>{expiresAt ? formatDateTime(expiresAt) : "-"}</dd>
+              <dt>Temps restant</dt>
+              <dd>{expiresAt ? formatRemaining(expiresAt - now) : "-"}</dd>
+            </dl>
+            {remainingPct !== null && (
+              <div className="session-meter" aria-hidden="true">
+                <span style={{ width: `${remainingPct}%` }} />
+              </div>
+            )}
+            <p className="muted small">
+              Le jeton reste dans cet onglet uniquement et disparaît à la fermeture.
+            </p>
+            <button className="btn ghost" onClick={logout}>
+              <Icon name="logout" size={16} />
+              Fermer la session
+            </button>
+          </section>
+        </div>
+
+        <section className="security-strip" aria-label="Bonnes pratiques de sécurité">
+          <div className="security-item">
+            <span className="security-ico">
+              <Icon name="key" size={18} />
+            </span>
+            <div>
+              <strong>Jeton JWT signé</strong>
+              <span>Authentification Bearer vérifiée à chaque appel.</span>
+            </div>
+          </div>
+          <div className="security-item">
+            <span className="security-ico">
+              <Icon name="lock" size={18} />
+            </span>
+            <div>
+              <strong>Stockage limité à l’onglet</strong>
+              <span>Le jeton est conservé dans sessionStorage.</span>
+            </div>
+          </div>
+          <div className="security-item">
+            <span className="security-ico">
+              <Icon name="shield" size={18} />
+            </span>
+            <div>
+              <strong>Expiration automatique</strong>
+              <span>La session se ferme à l’expiration du jeton.</span>
+            </div>
+          </div>
         </section>
       </main>
     </AppShell>
