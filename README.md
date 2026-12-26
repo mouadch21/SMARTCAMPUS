@@ -78,3 +78,20 @@ kubectl port-forward service/smartcampus 8083:80
 ```
 
 Ouvrez ensuite `http://localhost:8083/swagger-ui/index.html`.
+
+## Terraform et Ansible avec Minikube
+
+Le pipeline applicatif construit et déploie le frontend et l'API dans Minikube.
+Après le déploiement, il déclenche `smartcampus-pipeline` : Terraform crée les
+conteneurs `web1` et `web2` et les raccorde au réseau Docker `minikube`, puis
+Ansible configure Nginx pour transmettre les requêtes au Service frontend du
+cluster. Ansible vérifie aussi que chaque proxy retourne une réponse HTTP 200.
+
+L'application est alors accessible via les deux reverse proxies :
+
+- `http://localhost:8081`
+- `http://localhost:8084`
+
+Le pipeline d'infrastructure nécessite Minikube et le Service
+`smartcampus-frontend` déjà opérationnels, ainsi que les identifiants Jenkins
+`smartcampus-kubeconfig` et `smartcampus-ssh`.

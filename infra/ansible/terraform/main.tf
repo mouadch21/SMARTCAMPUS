@@ -43,6 +43,10 @@ resource "docker_container" "web" {
   hostname = each.key
   image    = docker_image.noeud.image_id
 
+  networks_advanced {
+    name = "minikube"
+  }
+
   ports {
     internal = 22
     external = each.value.ssh
