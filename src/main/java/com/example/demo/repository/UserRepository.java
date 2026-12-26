@@ -1,6 +1,8 @@
 package com.example.demo.repository;
 
 import com.example.demo.entity.User;
+import java.sql.Timestamp;
+import java.sql.Types;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -19,6 +21,10 @@ public class UserRepository {
         );
         user.setFailedLoginAttempts(resultSet.getInt("failed_login_attempts"));
         user.setLocked(resultSet.getBoolean("locked"));
+        Timestamp lockedUntil = resultSet.getTimestamp("locked_until");
+        if (lockedUntil != null) {
+            user.setLockedUntil(lockedUntil.toLocalDateTime());
+        }
         return user;
     };
 
@@ -30,7 +36,7 @@ public class UserRepository {
 
     public Optional<User> findByEmailForUpdate(String email) {
         List<User> users = jdbcTemplate.query(
-                "SELECT id, email, password_hash, active, failed_login_attempts, locked "
+                "SELECT id, email, password_hash, active, failed_login_attempts, locked, locked_until "
                         + "FROM users WHERE email = ? FOR UPDATE",
                 USER_ROW_MAPPER,
                 email
@@ -48,10 +54,17 @@ public class UserRepository {
 
     public void updateLoginState(User user) {
         jdbcTemplate.update(
-                "UPDATE users SET failed_login_attempts = ?, locked = ? WHERE id = ?",
-                user.getFailedLoginAttempts(),
-                user.isLocked(),
-                user.getId()
+                "UPDATE users SET failed_login_attempts = ?, locked = ?, locked_until = ? WHERE id = ?",
+                statement -> {
+                    statement.setInt(1, user.getFailedLoginAttempts());
+                    statement.setBoolean(2, user.isLocked());
+                    if (user.getLockedUntil() == null) {
+                        statement.setNull(3, Types.TIMESTAMP);
+                    } else {
+                        statement.setTimestamp(3, Timestamp.valueOf(user.getLockedUntil()));
+                    }
+                    statement.setLong(4, user.getId());
+                }
         );
     }
 }

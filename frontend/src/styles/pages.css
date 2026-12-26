@@ -1353,3 +1353,10 @@
 .reservation-footer .confirm {
   justify-content: flex-end;
 }
+
+.reservation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}

@@ -4,6 +4,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -251,6 +252,91 @@ class ReservationControllerTest {
                 .andExpect(jsonPath("$.date").value(date))
                 .andExpect(jsonPath("$.bookedSlots.length()").value(1))
                 .andExpect(jsonPath("$.bookedSlots[0]").value("10:00-12:00"));
+
+        Long createdId = jdbcTemplate.queryForObject(
+                "SELECT id FROM reservations WHERE room_id = ? AND CAST(date AS VARCHAR) = ?",
+                Long.class, roomId, date
+        );
+        mockMvc.perform(get("/api/rooms/" + roomId + "/availability")
+                        .param("date", date)
+                        .param("excludeReservationId", String.valueOf(createdId))
+                        .header("Authorization", "Bearer " + jwtService.generateToken(USER_EMAIL)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookedSlots.length()").value(0));
+    }
+
+    @Test
+    void updatesOwnReservationSuccessfully() throws Exception {
+        String newDate = LocalDate.now().plusDays(9).toString();
+        String body = "{\"roomId\":" + roomId + ",\"date\":\"" + newDate + "\",\"timeSlot\":\"14:00-16:00\"}";
+
+        mockMvc.perform(put("/api/reservations/" + reservationId)
+                        .header("Authorization", "Bearer " + jwtService.generateToken(USER_EMAIL))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(reservationId))
+                .andExpect(jsonPath("$.roomName").value("Salle Test"))
+                .andExpect(jsonPath("$.date").value(newDate))
+                .andExpect(jsonPath("$.timeSlot").value("14:00-16:00"));
+
+        mockMvc.perform(get("/api/reservations/" + reservationId)
+                        .header("Authorization", "Bearer " + jwtService.generateToken(USER_EMAIL)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.date").value(newDate))
+                .andExpect(jsonPath("$.timeSlot").value("14:00-16:00"));
+    }
+
+    @Test
+    void rejectsUpdateConflictingWithAnotherReservation() throws Exception {
+        String date = LocalDate.now().plusDays(10).toString();
+        jdbcTemplate.update(
+                "INSERT INTO reservations (user_email, room_id, date, time_slot) VALUES (?, ?, CAST(? AS DATE), ?)",
+                OTHER_EMAIL, roomId, date, "10:00-12:00"
+        );
+        String body = "{\"roomId\":" + roomId + ",\"date\":\"" + date + "\",\"timeSlot\":\"11:00-13:00\"}";
+
+        mockMvc.perform(put("/api/reservations/" + reservationId)
+                        .header("Authorization", "Bearer " + jwtService.generateToken(USER_EMAIL))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isConflict())
+                .andExpect(content().string(containsString("déjà réservé")));
+    }
+
+    @Test
+    void forbidsUpdatingAnotherUsersReservation() throws Exception {
+        String body = "{\"roomId\":" + roomId + ",\"date\":\"" + LocalDate.now().plusDays(9)
+                + "\",\"timeSlot\":\"14:00-16:00\"}";
+
+        mockMvc.perform(put("/api/reservations/" + reservationId)
+                        .header("Authorization", "Bearer " + jwtService.generateToken(OTHER_EMAIL))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rejectsUpdateWithPastDate() throws Exception {
+        String body = "{\"roomId\":" + roomId + ",\"date\":\"2020-01-01\",\"timeSlot\":\"14:00-16:00\"}";
+
+        mockMvc.perform(put("/api/reservations/" + reservationId)
+                        .header("Authorization", "Bearer " + jwtService.generateToken(USER_EMAIL))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("futur")));
+    }
+
+    @Test
+    void rejectsUpdateWithoutAuthentication() throws Exception {
+        String body = "{\"roomId\":" + roomId + ",\"date\":\"" + LocalDate.now().plusDays(9)
+                + "\",\"timeSlot\":\"14:00-16:00\"}";
+
+        mockMvc.perform(put("/api/reservations/" + reservationId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

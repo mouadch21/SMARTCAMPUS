@@ -4,6 +4,7 @@ import { ApiError, cancelReservation, listMyReservations, type Reservation } fro
 import { useAuth } from "../auth/AuthContext";
 import { AppShell } from "../components/AppShell";
 import { Icon } from "../components/Icon";
+import { ReservationDialog } from "../components/ReservationDialog";
 
 function formatDate(iso: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
@@ -42,6 +43,8 @@ export function ReservationsPage() {
   const [cancellingId, setCancellingId] = useState<number | null>(null);
   const [confirmId, setConfirmId] = useState<number | null>(null);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Reservation | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!token) return;
@@ -70,6 +73,7 @@ export function ReservationsPage() {
       await cancelReservation(token, id);
       setReservations((prev) => prev.filter((r) => r.id !== id));
       setConfirmId(null);
+      setNotice(null);
     } catch (cause: unknown) {
       setCancelError(cause instanceof ApiError
         ? cause.message
@@ -98,6 +102,10 @@ export function ReservationsPage() {
             </div>
           )}
         </header>
+
+        {notice && (
+          <p className="alert ok" role="status">{notice}</p>
+        )}
 
         {cancelError && (
           <p className="alert err" role="alert">{cancelError}</p>
@@ -187,19 +195,53 @@ export function ReservationsPage() {
                         </button>
                       </span>
                     ) : (
-                      <button
-                        className="btn ghost danger-hover"
-                        onClick={() => setConfirmId(res.id)}
-                      >
-                        <Icon name="trash" size={15} />
-                        Annuler la réservation
-                      </button>
+                      <div className="reservation-actions">
+                        {!isPast && (
+                          <button
+                            className="btn ghost"
+                            onClick={() => {
+                              setNotice(null);
+                              setCancelError(null);
+                              setEditing(res);
+                            }}
+                          >
+                            <Icon name="calendar" size={15} />
+                            Modifier la réservation
+                          </button>
+                        )}
+                        <button
+                          className="btn ghost danger-hover"
+                          onClick={() => setConfirmId(res.id)}
+                        >
+                          <Icon name="trash" size={15} />
+                          Annuler la réservation
+                        </button>
+                      </div>
                     )}
                   </div>
                 </article>
               );
             })}
           </section>
+        )}
+
+        {editing && token && (
+          <ReservationDialog
+            room={{
+              id: editing.roomId,
+              name: editing.roomName,
+              capacity: editing.roomCapacity ?? 0,
+              equipment: [],
+            }}
+            token={token}
+            reservation={editing}
+            onClose={() => setEditing(null)}
+            onUpdated={(updated) => {
+              setReservations((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+              setEditing(null);
+              setNotice("Réservation modifiée avec succès.");
+            }}
+          />
         )}
       </main>
     </AppShell>

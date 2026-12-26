@@ -37,10 +37,12 @@ public class RoomController {
     @GetMapping("/{roomId}/availability")
     public ResponseEntity<?> getRoomAvailability(
             @PathVariable Long roomId,
-            @RequestParam(required = false) String date
+            @RequestParam(required = false) String date,
+            @RequestParam(required = false) Long excludeReservationId
     ) {
         try {
-            RoomAvailabilityResponse availability = reservationService.getRoomAvailability(roomId, date);
+            RoomAvailabilityResponse availability =
+                    reservationService.getRoomAvailability(roomId, date, excludeReservationId);
             return ResponseEntity.ok(availability);
         } catch (ReservationException exception) {
             return ResponseEntity.status(exception.getStatus()).body(exception.getMessage());

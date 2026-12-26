@@ -1,5 +1,7 @@
 package com.example.demo.entity;
 
+import java.time.LocalDateTime;
+
 public class User {
     private Long id;
     private String email;
@@ -7,6 +9,7 @@ public class User {
     private boolean active;
     private int failedLoginAttempts;
     private boolean locked;
+    private LocalDateTime lockedUntil;
 
     public User() {}
 
@@ -63,5 +66,13 @@ public class User {
 
     public void setLocked(boolean locked) {
         this.locked = locked;
+    }
+
+    public LocalDateTime getLockedUntil() {
+        return lockedUntil;
+    }
+
+    public void setLockedUntil(LocalDateTime lockedUntil) {
+        this.lockedUntil = lockedUntil;
     }
 }

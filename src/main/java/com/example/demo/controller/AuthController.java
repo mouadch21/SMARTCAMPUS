@@ -51,13 +51,20 @@ public class AuthController {
             return ResponseEntity.badRequest().body("Adresse courriel et mot de passe requis.");
         }
 
-        if (authService.authenticate(request.email(), request.password())) {
+        AuthService.LoginResult result = authService.login(request.email(), request.password());
+        if (result == AuthService.LoginResult.SUCCESS) {
             String normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
             String token = jwtService.generateToken(normalizedEmail);
             return ResponseEntity.ok(new LoginResponse(token, "Bearer"));
         }
 
+        if (result == AuthService.LoginResult.LOCKED) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body("Compte temporairement bloqué après plusieurs tentatives échouées. "
+                            + "Réessayez dans 15 minutes.");
+        }
+
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body("Identifiants invalides ou compte temporairement indisponible.");
+                .body("Adresse courriel ou mot de passe incorrect.");
     }
 }

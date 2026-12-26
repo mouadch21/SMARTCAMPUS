@@ -99,6 +99,29 @@ public class ReservationRepository {
         );
     }
 
+    public List<String> findTimeSlotsByRoomAndDateExcluding(Long roomId, String date, Long excludedReservationId) {
+        return jdbcTemplate.queryForList(
+                "SELECT time_slot FROM reservations WHERE room_id = ? AND date = CAST(? AS DATE) AND id <> ? ORDER BY time_slot",
+                String.class,
+                roomId,
+                date,
+                excludedReservationId
+        );
+    }
+
+    public ReservationResponse update(Long reservationId, Long roomId, String date, String timeSlot) {
+        jdbcTemplate.update(
+                "UPDATE reservations SET room_id = ?, date = CAST(? AS DATE), time_slot = ? WHERE id = ?",
+                roomId,
+                date,
+                timeSlot,
+                reservationId
+        );
+        return findById(reservationId)
+                .map(ReservationWithOwner::reservation)
+                .orElseThrow(() -> new IllegalStateException("Réservation mise à jour introuvable."));
+    }
+
     public ReservationResponse insert(String userEmail, Long roomId, String date, String timeSlot) {
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbcTemplate.update(connection -> {

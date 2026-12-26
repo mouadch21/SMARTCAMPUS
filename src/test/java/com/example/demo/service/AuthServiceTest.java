@@ -2,6 +2,8 @@ package com.example.demo.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -11,6 +13,7 @@ import org.junit.jupiter.api.Test;
 
 import com.example.demo.entity.User;
 import com.example.demo.repository.UserRepository;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -75,6 +78,48 @@ class AuthServiceTest {
         ));
         org.mockito.Mockito.verify(userRepository, org.mockito.Mockito.times(3))
                 .updateLoginState(user);
+    }
+
+    @Test
+    void shouldSetTemporaryLockExpirationAfterThreeFailedAttempts() {
+        for (int attempt = 0; attempt < 3; attempt++) {
+            authService.authenticate("etudiant@smartcampus.ma", "wrongpassword");
+        }
+
+        assertTrue(user.isLocked());
+        assertNotNull(user.getLockedUntil());
+        assertTrue(user.getLockedUntil().isAfter(LocalDateTime.now().plusMinutes(14)));
+        assertTrue(user.getLockedUntil().isBefore(LocalDateTime.now().plusMinutes(16)));
+    }
+
+    @Test
+    void shouldUnlockAccountAutomaticallyOnceLockHasExpired() {
+        for (int attempt = 0; attempt < 3; attempt++) {
+            authService.authenticate("etudiant@smartcampus.ma", "wrongpassword");
+        }
+        user.setLockedUntil(LocalDateTime.now().minusMinutes(1));
+
+        assertEquals(
+                AuthService.LoginResult.SUCCESS,
+                authService.login("etudiant@smartcampus.ma", "password123")
+        );
+        assertFalse(user.isLocked());
+        assertNull(user.getLockedUntil());
+        assertEquals(0, user.getFailedLoginAttempts());
+    }
+
+    @Test
+    void shouldReportAccountLockedWhileTemporaryBlockIsActive() {
+        user.setLocked(true);
+        user.setFailedLoginAttempts(3);
+        user.setLockedUntil(LocalDateTime.now().plusMinutes(10));
+
+        assertEquals(
+                AuthService.LoginResult.LOCKED,
+                authService.login("etudiant@smartcampus.ma", "password123")
+        );
+        assertEquals(3, user.getFailedLoginAttempts());
+        assertTrue(user.isLocked());
     }
 
     @Test

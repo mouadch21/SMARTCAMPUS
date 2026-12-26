@@ -1,7 +1,9 @@
 package com.example.demo.controller;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
@@ -31,7 +33,8 @@ class AuthControllerTest {
 
     @Test
     void shouldReturnOkForValidLogin() throws Exception {
-        when(authService.authenticate("user@example.com", "password123")).thenReturn(true);
+        when(authService.login("user@example.com", "password123"))
+                .thenReturn(AuthService.LoginResult.SUCCESS);
         when(jwtService.generateToken("user@example.com")).thenReturn("test-jwt-token");
 
         mockMvc.perform(post("/api/auth/login")
@@ -46,14 +49,31 @@ class AuthControllerTest {
 
     @Test
     void shouldReturnUnauthorizedForInvalidLogin() throws Exception {
-        when(authService.authenticate("user@example.com", "wrongpass")).thenReturn(false);
+        when(authService.login("user@example.com", "wrongpass"))
+                .thenReturn(AuthService.LoginResult.INVALID_CREDENTIALS);
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email":"user@example.com","password":"wrongpass"}
                                 """))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().string(containsString("mot de passe incorrect")));
+    }
+
+    @Test
+    void shouldReturnClearMessageWhenAccountIsTemporarilyLocked() throws Exception {
+        when(authService.login("user@example.com", "password123"))
+                .thenReturn(AuthService.LoginResult.LOCKED);
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"user@example.com","password":"password123"}
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().string(containsString("temporairement bloqué")))
+                .andExpect(content().string(containsString("15 minutes")));
     }
 
     @Test

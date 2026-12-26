@@ -102,9 +102,13 @@ export async function getRoomAvailability(
   token: string,
   roomId: number,
   date: string,
+  excludeReservationId?: number,
 ): Promise<RoomAvailability> {
+  const exclude = excludeReservationId === undefined
+    ? ""
+    : `&excludeReservationId=${excludeReservationId}`;
   const text = await request(
-    `/api/rooms/${roomId}/availability?date=${encodeURIComponent(date)}`,
+    `/api/rooms/${roomId}/availability?date=${encodeURIComponent(date)}${exclude}`,
     { headers: { Authorization: `Bearer ${token}` } },
   );
   let data: unknown;
@@ -137,6 +141,26 @@ export async function createReservation(
     },
     body: JSON.stringify(input),
   });
+  return parseReservation(text);
+}
+
+export async function updateReservation(
+  token: string,
+  id: number,
+  input: CreateReservationInput,
+): Promise<Reservation> {
+  const text = await request(`/api/reservations/${id}`, {
+    method: "PUT",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(input),
+  });
+  return parseReservation(text);
+}
+
+function parseReservation(text: string): Reservation {
   let data: unknown;
   try {
     data = JSON.parse(text);

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,13 +6,21 @@ import App from "../App";
 import { AuthProvider } from "../auth/AuthContext";
 import {
   cancelReservation,
+  getRoomAvailability,
   listMyReservations,
+  updateReservation,
   type Reservation,
 } from "../api/client";
 
 vi.mock("../api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api/client")>();
-  return { ...actual, listMyReservations: vi.fn(), cancelReservation: vi.fn() };
+  return {
+    ...actual,
+    listMyReservations: vi.fn(),
+    cancelReservation: vi.fn(),
+    updateReservation: vi.fn(),
+    getRoomAvailability: vi.fn(),
+  };
 });
 
 const reservations: Reservation[] = [
@@ -41,6 +49,13 @@ beforeEach(() => {
   sessionStorage.clear();
   vi.mocked(listMyReservations).mockResolvedValue(reservations);
   vi.mocked(cancelReservation).mockResolvedValue(undefined);
+  vi.mocked(updateReservation).mockReset();
+  vi.mocked(getRoomAvailability).mockReset();
+  vi.mocked(getRoomAvailability).mockResolvedValue({
+    roomId: 1,
+    date: "2026-12-01",
+    bookedSlots: [],
+  });
 });
 
 describe("consultation des réservations (US-4)", () => {
@@ -131,6 +146,43 @@ describe("annulation d'une réservation avec confirmation (US-4)", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Erreur serveur.");
     expect(screen.getByRole("heading", { name: "Amphi A" })).toBeInTheDocument();
+  });
+});
+
+describe("modification d'une réservation", () => {
+  beforeEach(() => vi.setSystemTime(new Date("2026-12-01T07:00:00")));
+  afterEach(() => vi.useRealTimers());
+
+  it("modifie le créneau d'une réservation à venir", async () => {
+    vi.mocked(updateReservation).mockImplementation(async (_token, id, input) => ({
+      id,
+      roomId: input.roomId,
+      roomName: "Amphi A",
+      roomCapacity: 150,
+      date: input.date,
+      timeSlot: input.timeSlot,
+    }));
+    const user = userEvent.setup();
+    mount();
+
+    await screen.findByRole("heading", { name: "Amphi A" });
+    const card = screen.getAllByRole("article")[0];
+    await user.click(within(card).getByRole("button", { name: "Modifier la réservation" }));
+
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByText("Modifier la réservation")).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Créneau horaire"), "14:00-16:00");
+    await user.click(screen.getByRole("button", { name: "Enregistrer les modifications" }));
+
+    await waitFor(() => expect(updateReservation).toHaveBeenCalledWith(
+      expect.any(String),
+      1,
+      expect.objectContaining({ roomId: 1, timeSlot: "14:00-16:00" }),
+    ));
+    expect(await screen.findByText("Réservation modifiée avec succès.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(within(card).getByText("14:00-16:00")).toBeInTheDocument();
   });
 });
 

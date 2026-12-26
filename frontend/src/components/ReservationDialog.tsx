@@ -3,6 +3,7 @@ import {
   ApiError,
   createReservation,
   getRoomAvailability,
+  updateReservation,
   type Reservation,
   type Room,
 } from "../api/client";
@@ -56,16 +57,27 @@ interface ReservationDialogProps {
   room: Room;
   token: string;
   onClose: () => void;
-  onCreated: (reservation: Reservation) => void;
+  onCreated?: (reservation: Reservation) => void;
+  /** Mode modification : réservation existante à éditer. */
+  reservation?: Reservation;
+  onUpdated?: (reservation: Reservation) => void;
 }
 
-export function ReservationDialog({ room, token, onClose, onCreated }: ReservationDialogProps) {
+export function ReservationDialog({
+  room,
+  token,
+  onClose,
+  onCreated,
+  reservation,
+  onUpdated,
+}: ReservationDialogProps) {
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
   const today = isoDate(new Date());
+  const isEdit = reservation !== undefined;
 
-  const [date, setDate] = useState(isoDate(tomorrow));
-  const [timeSlot, setTimeSlot] = useState(TIME_SLOTS[2]);
+  const [date, setDate] = useState(reservation ? reservation.date : isoDate(tomorrow));
+  const [timeSlot, setTimeSlot] = useState(reservation ? reservation.timeSlot : TIME_SLOTS[2]);
   const [bookedSlots, setBookedSlots] = useState<string[]>([]);
   const [checkingSlots, setCheckingSlots] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -91,7 +103,7 @@ export function ReservationDialog({ room, token, onClose, onCreated }: Reservati
     let active = true;
     setBookedSlots([]);
     setCheckingSlots(true);
-    getRoomAvailability(token, room.id, date)
+    getRoomAvailability(token, room.id, date, reservation?.id)
       .then((availability) => {
         if (active) setBookedSlots(availability.bookedSlots);
       })
@@ -104,7 +116,7 @@ export function ReservationDialog({ room, token, onClose, onCreated }: Reservati
     return () => {
       active = false;
     };
-  }, [token, room.id, date]);
+  }, [token, room.id, date, reservation?.id]);
 
   useEffect(() => {
     if (checkingSlots) return;
@@ -119,7 +131,7 @@ export function ReservationDialog({ room, token, onClose, onCreated }: Reservati
 
   async function refreshAvailability() {
     try {
-      const availability = await getRoomAvailability(token, room.id, date);
+      const availability = await getRoomAvailability(token, room.id, date, reservation?.id);
       setBookedSlots(availability.bookedSlots);
     } catch {
       /* Le serveur reste seul juge au moment de valider la réservation. */
@@ -132,12 +144,20 @@ export function ReservationDialog({ room, token, onClose, onCreated }: Reservati
     setSubmitting(true);
     setError(null);
     try {
-      const reservation = await createReservation(token, { roomId: room.id, date, timeSlot });
-      onCreated(reservation);
+      const input = { roomId: room.id, date, timeSlot };
+      if (reservation) {
+        const updated = await updateReservation(token, reservation.id, input);
+        onUpdated?.(updated);
+      } else {
+        const created = await createReservation(token, input);
+        onCreated?.(created);
+      }
     } catch (cause) {
       setError(cause instanceof ApiError
         ? cause.message
-        : "Impossible de créer la réservation. Réessayez.");
+        : isEdit
+          ? "Impossible de modifier la réservation. Réessayez."
+          : "Impossible de créer la réservation. Réessayez.");
       setSubmitting(false);
       if (cause instanceof ApiError && cause.status === 409) {
         void refreshAvailability();
@@ -164,7 +184,7 @@ export function ReservationDialog({ room, token, onClose, onCreated }: Reservati
           <div>
             <span className="eyebrow">
               <Icon name="calendar" size={14} />
-              Nouvelle réservation
+              {isEdit ? "Modifier la réservation" : "Nouvelle réservation"}
             </span>
             <h2 id="reservation-dialog-title">{room.name}</h2>
             <p className="dialog-room-meta">
@@ -252,12 +272,12 @@ export function ReservationDialog({ room, token, onClose, onCreated }: Reservati
               {submitting ? (
                 <>
                   <span className="spinner" aria-hidden="true" />
-                  Réservation…
+                  {isEdit ? "Enregistrement…" : "Réservation…"}
                 </>
               ) : (
                 <>
                   <Icon name="check" size={16} />
-                  Confirmer la réservation
+                  {isEdit ? "Enregistrer les modifications" : "Confirmer la réservation"}
                 </>
               )}
             </button>

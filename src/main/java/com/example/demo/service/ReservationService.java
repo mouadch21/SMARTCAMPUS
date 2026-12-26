@@ -37,11 +37,18 @@ public class ReservationService {
 
     /** Creneaux deja reserves pour une salle a une date donnee (consultation avant reservation). */
     public RoomAvailabilityResponse getRoomAvailability(Long roomId, String rawDate) {
+        return getRoomAvailability(roomId, rawDate, null);
+    }
+
+    /** Variante utilisee lors d'une modification : ignore la reservation en cours d'edition. */
+    public RoomAvailabilityResponse getRoomAvailability(Long roomId, String rawDate, Long excludedReservationId) {
         String date = requireAnyDate(rawDate);
         if (!reservationRepository.roomExists(roomId)) {
             throw new ReservationException(HttpStatus.NOT_FOUND, "Salle introuvable.");
         }
-        List<String> bookedSlots = reservationRepository.findTimeSlotsByRoomAndDate(roomId, date)
+        List<String> bookedSlots = (excludedReservationId == null
+                ? reservationRepository.findTimeSlotsByRoomAndDate(roomId, date)
+                : reservationRepository.findTimeSlotsByRoomAndDateExcluding(roomId, date, excludedReservationId))
                 .stream()
                 .map(slot -> slot == null ? "" : slot.trim())
                 .filter(slot -> !slot.isEmpty())
@@ -78,14 +85,56 @@ public class ReservationService {
     }
 
     @Transactional
+    public ReservationResponse updateReservation(
+            Long reservationId,
+            String requestingEmail,
+            CreateReservationRequest request
+    ) {
+        ReservationResponse existing = requireOwnedReservation(reservationId, requestingEmail);
+        if (request == null || request.roomId() == null) {
+            throw new ReservationException(HttpStatus.BAD_REQUEST,
+                    "La salle, la date et le créneau sont obligatoires.");
+        }
+        String date = requireDate(request.date());
+        String timeSlot = requireTimeSlot(request.timeSlot());
+        Long roomId = request.roomId();
+
+        if (!reservationRepository.roomExists(roomId)) {
+            throw new ReservationException(HttpStatus.NOT_FOUND, "Salle introuvable.");
+        }
+        if (hasConflict(roomId, date, timeSlot, reservationId)) {
+            throw new ReservationException(HttpStatus.CONFLICT,
+                    "Ce créneau est déjà réservé pour cette salle. Choisissez un autre horaire.");
+        }
+        if (existing.getRoomId().equals(roomId)
+                && existing.getDate().equals(date)
+                && existing.getTimeSlot().equals(timeSlot)) {
+            return existing;
+        }
+        try {
+            return reservationRepository.update(reservationId, roomId, date, timeSlot);
+        } catch (DuplicateKeyException exception) {
+            throw new ReservationException(HttpStatus.CONFLICT,
+                    "Ce créneau est déjà réservé pour cette salle. Choisissez un autre horaire.");
+        }
+    }
+
+    @Transactional
     public void cancelReservation(Long reservationId, String requestingEmail) {
         requireOwnedReservation(reservationId, requestingEmail);
         reservationRepository.deleteById(reservationId);
     }
 
     private boolean hasConflict(Long roomId, String date, String timeSlot) {
+        return hasConflict(roomId, date, timeSlot, null);
+    }
+
+    private boolean hasConflict(Long roomId, String date, String timeSlot, Long excludedReservationId) {
         int[] requested = toMinutes(timeSlot);
-        for (String existing : reservationRepository.findTimeSlotsByRoomAndDate(roomId, date)) {
+        List<String> existingSlots = excludedReservationId == null
+                ? reservationRepository.findTimeSlotsByRoomAndDate(roomId, date)
+                : reservationRepository.findTimeSlotsByRoomAndDateExcluding(roomId, date, excludedReservationId);
+        for (String existing : existingSlots) {
             String candidate = existing == null ? "" : existing.trim();
             if (!TIME_SLOT_PATTERN.matcher(candidate).matches()) {
                 continue;
