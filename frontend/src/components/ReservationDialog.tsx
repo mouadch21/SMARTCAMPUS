@@ -60,6 +60,8 @@ interface ReservationDialogProps {
   onCreated?: (reservation: Reservation) => void;
   /** Mode modification : réservation existante à éditer. */
   reservation?: Reservation;
+  /** Salles proposées en modification pour changer de salle. */
+  rooms?: Room[];
   onUpdated?: (reservation: Reservation) => void;
 }
 
@@ -69,12 +71,19 @@ export function ReservationDialog({
   onClose,
   onCreated,
   reservation,
+  rooms,
   onUpdated,
 }: ReservationDialogProps) {
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
   const today = isoDate(new Date());
   const isEdit = reservation !== undefined;
+  const roomOptions = isEdit && rooms && rooms.length > 0
+    ? (rooms.some((item) => item.id === room.id) ? rooms : [room, ...rooms])
+    : [];
+
+  const [selectedRoomId, setSelectedRoomId] = useState(reservation ? reservation.roomId : room.id);
+  const activeRoom = roomOptions.find((item) => item.id === selectedRoomId) ?? room;
 
   const [date, setDate] = useState(reservation ? reservation.date : isoDate(tomorrow));
   const [timeSlot, setTimeSlot] = useState(reservation ? reservation.timeSlot : TIME_SLOTS[2]);
@@ -103,7 +112,7 @@ export function ReservationDialog({
     let active = true;
     setBookedSlots([]);
     setCheckingSlots(true);
-    getRoomAvailability(token, room.id, date, reservation?.id)
+    getRoomAvailability(token, activeRoom.id, date, reservation?.id)
       .then((availability) => {
         if (active) setBookedSlots(availability.bookedSlots);
       })
@@ -116,7 +125,7 @@ export function ReservationDialog({
     return () => {
       active = false;
     };
-  }, [token, room.id, date, reservation?.id]);
+  }, [token, activeRoom.id, date, reservation?.id]);
 
   useEffect(() => {
     if (checkingSlots) return;
@@ -131,7 +140,7 @@ export function ReservationDialog({
 
   async function refreshAvailability() {
     try {
-      const availability = await getRoomAvailability(token, room.id, date, reservation?.id);
+      const availability = await getRoomAvailability(token, activeRoom.id, date, reservation?.id);
       setBookedSlots(availability.bookedSlots);
     } catch {
       /* Le serveur reste seul juge au moment de valider la réservation. */
@@ -144,7 +153,7 @@ export function ReservationDialog({
     setSubmitting(true);
     setError(null);
     try {
-      const input = { roomId: room.id, date, timeSlot };
+      const input = { roomId: activeRoom.id, date, timeSlot };
       if (reservation) {
         const updated = await updateReservation(token, reservation.id, input);
         onUpdated?.(updated);
@@ -186,14 +195,14 @@ export function ReservationDialog({
               <Icon name="calendar" size={14} />
               {isEdit ? "Modifier la réservation" : "Nouvelle réservation"}
             </span>
-            <h2 id="reservation-dialog-title">{room.name}</h2>
+            <h2 id="reservation-dialog-title">{activeRoom.name}</h2>
             <p className="dialog-room-meta">
               <Icon name="users" size={14} />
-              {room.capacity} places
-              {room.equipment.length > 0 && (
+              {activeRoom.capacity} places
+              {activeRoom.equipment.length > 0 && (
                 <>
                   <span className="dialog-dot" aria-hidden="true">·</span>
-                  {room.equipment.join(", ")}
+                  {activeRoom.equipment.join(", ")}
                 </>
               )}
             </p>
@@ -210,6 +219,27 @@ export function ReservationDialog({
         </div>
 
         <form className="dialog-form" onSubmit={handleSubmit}>
+          {roomOptions.length > 0 && (
+            <label className="filter-field">
+              <span className="filter-label">Salle</span>
+              <span className="input-icon">
+                <Icon name="building" size={18} />
+                <select
+                  value={selectedRoomId}
+                  onChange={(event) => {
+                    setError(null);
+                    setSelectedRoomId(Number(event.target.value));
+                  }}
+                >
+                  {roomOptions.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              </span>
+            </label>
+          )}
           <label className="filter-field">
             <span className="filter-label">Date</span>
             <span className="input-icon">

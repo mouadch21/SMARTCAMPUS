@@ -8,8 +8,10 @@ import {
   cancelReservation,
   getRoomAvailability,
   listMyReservations,
+  listRooms,
   updateReservation,
   type Reservation,
+  type Room,
 } from "../api/client";
 
 vi.mock("../api/client", async (importOriginal) => {
@@ -17,6 +19,7 @@ vi.mock("../api/client", async (importOriginal) => {
   return {
     ...actual,
     listMyReservations: vi.fn(),
+    listRooms: vi.fn(),
     cancelReservation: vi.fn(),
     updateReservation: vi.fn(),
     getRoomAvailability: vi.fn(),
@@ -26,6 +29,12 @@ vi.mock("../api/client", async (importOriginal) => {
 const reservations: Reservation[] = [
   { id: 1, roomId: 1, roomName: "Amphi A", roomCapacity: 150, date: "2026-12-01", timeSlot: "08:30-10:30" },
   { id: 2, roomId: 2, roomName: "Salle Informatique B1", roomCapacity: 30, date: "2026-12-02", timeSlot: "14:00-16:00" },
+];
+
+const rooms: Room[] = [
+  { id: 1, name: "Amphi A", capacity: 150, equipment: ["Projecteur"] },
+  { id: 2, name: "Salle Informatique B1", capacity: 30, equipment: ["Ordinateurs"] },
+  { id: 3, name: "Labo Réseau C2", capacity: 25, equipment: ["Équipement réseau"] },
 ];
 
 function jwt(exp: number, sub: string) {
@@ -49,6 +58,8 @@ beforeEach(() => {
   sessionStorage.clear();
   vi.mocked(listMyReservations).mockResolvedValue(reservations);
   vi.mocked(cancelReservation).mockResolvedValue(undefined);
+  vi.mocked(listRooms).mockReset();
+  vi.mocked(listRooms).mockResolvedValue(rooms);
   vi.mocked(updateReservation).mockReset();
   vi.mocked(getRoomAvailability).mockReset();
   vi.mocked(getRoomAvailability).mockResolvedValue({
@@ -183,6 +194,49 @@ describe("modification d'une réservation", () => {
     expect(await screen.findByText("Réservation modifiée avec succès.")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(within(card).getByText("14:00-16:00")).toBeInTheDocument();
+  });
+
+  it("permet de changer la salle d'une réservation à venir", async () => {
+    vi.mocked(updateReservation).mockImplementation(async (_token, id, input) => {
+      const target = rooms.find((room) => room.id === input.roomId)!;
+      return {
+        id,
+        roomId: target.id,
+        roomName: target.name,
+        roomCapacity: target.capacity,
+        date: input.date,
+        timeSlot: input.timeSlot,
+      };
+    });
+    const user = userEvent.setup();
+    mount();
+
+    await screen.findByRole("heading", { name: "Amphi A" });
+    const card = screen.getAllByRole("article")[0];
+    await user.click(within(card).getByRole("button", { name: "Modifier la réservation" }));
+
+    const dialog = screen.getByRole("dialog");
+    const roomSelect = await within(dialog).findByLabelText("Salle");
+    expect(within(roomSelect).getByRole("option", { name: "Labo Réseau C2" })).toBeInTheDocument();
+    await user.selectOptions(roomSelect, "3");
+
+    await waitFor(() => expect(getRoomAvailability).toHaveBeenCalledWith(
+      expect.any(String),
+      3,
+      reservations[0].date,
+      1,
+    ));
+    expect(within(dialog).getByRole("heading", { name: "Labo Réseau C2" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Enregistrer les modifications" }));
+
+    await waitFor(() => expect(updateReservation).toHaveBeenCalledWith(
+      expect.any(String),
+      1,
+      expect.objectContaining({ roomId: 3 }),
+    ));
+    expect(await screen.findByText("Réservation modifiée avec succès.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(within(card).getByRole("heading", { name: "Labo Réseau C2" })).toBeInTheDocument();
   });
 });
 

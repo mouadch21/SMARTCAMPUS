@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ApiError, cancelReservation, listMyReservations, type Reservation } from "../api/client";
+import {
+  ApiError,
+  cancelReservation,
+  listMyReservations,
+  listRooms,
+  type Reservation,
+  type Room,
+} from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { AppShell } from "../components/AppShell";
 import { Icon } from "../components/Icon";
@@ -45,6 +52,7 @@ export function ReservationsPage() {
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Reservation | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [rooms, setRooms] = useState<Room[] | null>(null);
 
   useEffect(() => {
     if (!token) return;
@@ -64,6 +72,17 @@ export function ReservationsPage() {
 
     return () => { active = false; };
   }, [token]);
+
+  function openEdit(reservation: Reservation) {
+    setNotice(null);
+    setCancelError(null);
+    setEditing(reservation);
+    if (rooms === null && token) {
+      listRooms(token)
+        .then((list) => setRooms(list))
+        .catch(() => setRooms([]));
+    }
+  }
 
   async function handleCancel(id: number) {
     if (!token) return;
@@ -199,11 +218,7 @@ export function ReservationsPage() {
                         {!isPast && (
                           <button
                             className="btn ghost"
-                            onClick={() => {
-                              setNotice(null);
-                              setCancelError(null);
-                              setEditing(res);
-                            }}
+                            onClick={() => openEdit(res)}
                           >
                             <Icon name="calendar" size={15} />
                             Modifier la réservation
@@ -235,6 +250,7 @@ export function ReservationsPage() {
             }}
             token={token}
             reservation={editing}
+            rooms={rooms ?? undefined}
             onClose={() => setEditing(null)}
             onUpdated={(updated) => {
               setReservations((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
